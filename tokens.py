@@ -172,6 +172,8 @@ def state():
                 if data.get("crusade"):
                     for group in groups:
                         group["counters"] += quantity * len(kinds)
+            elif action == "new_game":
+                groups, buffs, bases = [], [], {}
             elif action in {"all_counters", "next_turn", "clear"}:
                 if action == "clear":
                     groups = []
