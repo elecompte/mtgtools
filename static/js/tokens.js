@@ -149,11 +149,12 @@ function renderTokens(state) {
     scene.dataset.count = visibleStates;
     const visual = tokenElement('div', null, 'token-group-visual');
     const pt = tokenElement('strong', stats.power + '/' + stats.toughness, 'statue-pt');
-    if (tokenHasAbility(members[0].group, 'flying')) {
+    for (const ability of ['flying', 'vigilance']) {
+      if (!tokenHasAbility(members[0].group, ability)) continue;
       const icon = tokenElement('img', null, 'token-ability-icon');
-      icon.src = '/static/img/flying.svg';
-      icon.alt = 'Flying';
-      icon.title = 'Flying';
+      icon.src = '/static/img/' + ability + '.svg';
+      icon.alt = ability[0].toUpperCase() + ability.slice(1);
+      icon.title = ability === 'vigilance' ? 'Vigilance · Attacking does not cause this creature to tap' : 'Flying';
       pt.append(icon);
     }
     visual.append(scene, pt);

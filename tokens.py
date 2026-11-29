@@ -9,6 +9,7 @@ from flask import Blueprint, abort, jsonify, render_template, request
 
 tokens = Blueprint("tokens", __name__)
 TOKEN_TYPES = {
+    "knight": {"name": "Knight", "plural": "Knights", "image": "/static/img/knights.png", "base": 2, "colors": ["W"], "abilities": ["vigilance"]},
     "myr": {"name": "Myr", "plural": "Myr", "image": "/static/img/myr.png", "base": 1},
     "robot": {"name": "Robot", "plural": "Robots", "image": "/static/img/robots.png", "base": 1},
     "physician_myr": {"name": "Phyrexian Myr", "plural": "Phyrexian Myr", "image": "/static/img/physician-myr.png", "base": 2, "base_toughness": 1},
