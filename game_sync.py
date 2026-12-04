@@ -59,6 +59,8 @@ def db_open():
     db = sqlite3.connect("/data/game-sync.sqlite3", timeout=5, isolation_level=None)
     db.execute("CREATE TABLE IF NOT EXISTS ledger (match_id TEXT PRIMARY KEY, phase TEXT NOT NULL, game_id TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS mappings (convoke_id TEXT PRIMARY KEY, mythic_id TEXT, phase TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS sync_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS reconciliation (match_id TEXT PRIMARY KEY, imported_id TEXT NOT NULL, native_id TEXT NOT NULL, phase TEXT NOT NULL)")
     return db
 
 class Mythic:
@@ -104,12 +106,65 @@ def combined_name(p):
     a, b = p.get("commanderName"), p.get("secondaryCommanderName")
     return " || ".join(sorted([a,b]))+" (Partners)" if a and b else a
 
-def classification(m, games, db):
+def grace_hours(db):
+    row = db.execute("SELECT value FROM sync_settings WHERE key='grace_hours'").fetchone()
+    return int(row[0]) if row else 24
+
+def marked(g, mid):
+    return ("Convoke match "+mid) in " ".join(str(g.get(k) or "") for k in ("name","notes"))
+
+def native_tag(g):
+    tags = g.get("tags") or []
+    return any(isinstance(t,str) and t.strip().lstrip("#").casefold()=="convokedatastore" for t in tags)
+
+def signature(m,g):
+    # Match independent attributes, not merely the tag or a similar player name.
+    if g.get("gameStatus")!=3 or g.get("platform")!=8:
+        return False
+    if not m.get("endedAt") or not g.get("createdOn"):
+        return False
+    if g.get("gameTimeInMinutes")!=m.get("durationMinutes") or g.get("totalTurns")!=m.get("endedOnTurn"):
+        return False
+    if abs((stamp(g["createdOn"])-stamp(m["endedAt"])).total_seconds())>900:
+        return False
+    players=m.get("players") or []
+    winners=m.get("winnerIds") or []
+    if len(winners)!=1:
+        return False
+    expected=collections.Counter(norm(combined_name(p)) for p in players)
+    actual=collections.Counter(norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]))
+    win_expected=[norm(combined_name(p)) for p in players if p.get("id")==winners[0]]
+    win_actual=[norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]) if p.get("isWinner")]
+    return bool(players) and expected==actual and len(win_expected)==1 and win_expected==win_actual
+
+def duplicate_pair(m,games,db):
+    mid=m.get("matchId")
+    local=db.execute("SELECT phase,game_id FROM ledger WHERE match_id=?",(mid,)).fetchone()
+    imports=[g for g in games if marked(g,mid) or (local and local[0]=="verified" and local[1]==g["id"])]
+    natives=[g for g in games if not marked(g,mid) and native_tag(g) and signature(m,g) and g["id"] not in {i["id"] for i in imports}]
+    # A native link may point to a different user's copy; never use it alone.
+    if len(imports)==1 and len(natives)==1 and signature(m,imports[0]):
+        return imports[0],natives[0]
+    return None
+
+def classification(m, games, db, override=False):
     mid = m.get("matchId")
     if not mid:
         return "Ineligible", None
+    reconciled=db.execute("SELECT phase,native_id FROM reconciliation WHERE match_id=?",(mid,)).fetchone()
+    if reconciled:
+        if reconciled[0]=="verified" and any(g["id"]==reconciled[1] for g in games):
+            return "Reconciled", reconciled[1]
+        return "Reconciliation needs review", reconciled[1]
+    pair=duplicate_pair(m,games,db)
+    if pair:
+        return "Duplicate detected",pair[0]["id"]
     local = db.execute("SELECT phase,game_id FROM ledger WHERE match_id=?", (mid,)).fetchone()
     if local:
+        if local[0]=="verified" and not any(g["id"]==local[1] for g in games):
+            return "Imported record not found — review",local[1]
+        if local[0]=="verified" and any(t.get("integrationId")=="mythicTrack" for t in m.get("trackingSources") or []):
+            return "Imported — native tracking reported",local[1]
         return ("Imported" if local[0]=="verified" else "Interrupted — reconcile"), local[1]
     for g in games:
         if mid in " ".join(str(g.get(k) or "") for k in ("name","notes","tags")):
@@ -123,6 +178,8 @@ def classification(m, games, db):
         return "Ineligible", None
     if m.get("format")!="commander" or not 3<=len(players)<=4 or len({p.get("id") for p in players})!=len(players) or any(not p.get("id") or not p.get("commanderName") for p in players) or str(os.environ["CONVOKE_USER_ID"]) not in {str(p["id"]) for p in players} or not m.get("endedAt") or not m.get("startedAt") or not isinstance(m.get("durationMinutes"),int) or m["durationMinutes"]<0 or not isinstance(m.get("endedOnTurn"),int) or m["endedOnTurn"]<1:
         return "Review data", None
+    if any(native_tag(g) and signature(m,g) for g in games):
+        return "Natively tracked",next(g["id"] for g in games if native_tag(g) and signature(m,g))
     cs = collections.Counter(norm(combined_name(p)) for p in players)
     for g in games:
         ms = collections.Counter(norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]))
@@ -130,6 +187,8 @@ def classification(m, games, db):
         near = t and min(abs((t-stamp(m["endedAt"])).total_seconds()),abs((t-stamp(m["startedAt"])).total_seconds()))<=900
         if cs==ms or near:
             return "Possible duplicate — review", g["id"]
+    if not override and datetime.datetime.now(datetime.timezone.utc)-stamp(m["endedAt"]) < datetime.timedelta(hours=grace_hours(db)):
+        return "Awaiting sync",None
     return "Ready for review", None
 
 def card(api, name):
@@ -178,6 +237,8 @@ def mapping_plan(api,m,db):
     return plan
 
 def render(**context):
+    with db_open() as db:
+        context.setdefault("grace",grace_hours(db))
     return render_template("game_sync.html", **context)
 
 @game_sync.get("")
@@ -191,7 +252,11 @@ def check():
         api=Mythic()
         games=api.history(matches)
         with db_open() as db:
-            rows=[{"match":m,"status":classification(m,games,db)[0],"gid":classification(m,games,db)[1]} for m in matches]
+            rows=[]
+            for m in matches:
+                status,gid=classification(m,games,db)
+                pair=duplicate_pair(m,games,db) if status=="Duplicate detected" else None
+                rows.append({"match":m,"status":status,"gid":gid,"pair":pair})
             ledger=db.execute("SELECT match_id,phase,game_id FROM ledger ORDER BY rowid DESC").fetchall()
         return render(rows=rows, count=len(games), ledger=ledger)
     except Exception as e:
@@ -210,9 +275,10 @@ def review():
         m=select_match(request.form["match_id"])
         api=Mythic()
         with db_open() as db:
-            need(classification(m,api.history([m]),db)[0]=="Ready for review","Match is no longer eligible")
+            override=request.form.get("override")=="yes"
+            need(classification(m,api.history([m]),db,override)[0]=="Ready for review","Match is no longer eligible")
             plan=mapping_plan(api,m,db)
-        return render(match=m,plan=plan,rows=None)
+        return render(match=m,plan=plan,rows=None,override=override)
     except Exception as e:
         return render(error=str(e),rows=None),400
 
@@ -225,7 +291,8 @@ def apply_import():
             with db_open() as db:
                 m=select_match(request.form["match_id"])
                 api=Mythic()
-                need(classification(m,api.history([m]),db)[0]=="Ready for review","Match is no longer eligible")
+                override=request.form.get("override")=="yes" and request.form.get("override_confirm")=="yes"
+                need(classification(m,api.history([m]),db,override)[0]=="Ready for review","Match is no longer eligible")
                 plan=mapping_plan(api,m,db)
                 order=request.form.getlist("order")
                 need(len(order)==len(plan) and set(order)=={p["cid"] for p in plan},"Invalid turn order")
@@ -245,7 +312,8 @@ def apply_import():
                     else:
                         db.execute("INSERT OR IGNORE INTO mappings VALUES (?,?,'resolved')",(p["cid"],p["id"]))
                 need(len({p["id"] for p in ordered})==len(ordered),"Player mapping collision")
-                need(classification(m,api.history([m]),db)[0]=="Ready for review","New duplicate detected")
+                m=select_match(m["matchId"])
+                need(classification(m,api.history([m]),db,override)[0]=="Ready for review","New duplicate detected or grace period active")
                 mid=m["matchId"]
                 marker="Convoke match "+mid
                 players=[{"playerId":p["id"],"turnOrder":i,"mulligans":None,"commander":p["commander"]} for i,p in enumerate(ordered,1)]
@@ -268,3 +336,47 @@ def apply_import():
                 return render(success=gid,rows=None)
     except Exception as e:
         return render(error=str(e)+" — If any writes were attempted, inspect the ledger before retrying.",rows=None),400
+
+@game_sync.post("/settings")
+def settings():
+    try:
+        hours=int(request.form["grace_hours"])
+        need(0<=hours<=168,"Choose a grace period between 0 and 168 hours")
+        with db_open() as db:
+            db.execute("INSERT OR REPLACE INTO sync_settings VALUES ('grace_hours',?)",(str(hours),))
+        return render(rows=None,message="Grace period saved.")
+    except Exception as e:
+        return render(rows=None,error=str(e)),400
+
+@game_sync.post("/reconcile")
+def reconcile():
+    try:
+        need(request.form.get("confirm")=="yes","Confirm the two records before deleting")
+        with open("/data/game-sync.lock","a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with db_open() as db:
+                m=select_match(request.form["match_id"])
+                mid=m["matchId"]
+                need(not db.execute("SELECT 1 FROM reconciliation WHERE match_id=?",(mid,)).fetchone(),"Prior reconciliation exists; inspect ledger before retrying")
+                api=Mythic()
+                pair=duplicate_pair(m,api.history([m]),db)
+                need(pair is not None,"Duplicate pair no longer uniquely verified")
+                imported,native=pair
+                iid=str(uuid.UUID(imported["id"]))
+                nid=str(uuid.UUID(native["id"]))
+                need(iid==request.form.get("imported_id") and nid==request.form.get("native_id") and iid!=nid,"Pair changed; review again")
+                imported=api.call("/api/games/get/"+iid)
+                native=api.call("/api/games/get/"+nid)
+                need(marked(imported,mid) and not native_tag(imported) and imported.get("isGameOwner") is True and native_tag(native) and not marked(native,mid) and signature(m,imported) and signature(m,native),"Ownership, marker or native record verification failed")
+                db.execute("INSERT INTO reconciliation VALUES (?,?,?,'deleting')",(mid,iid,nid))
+                api.call("/api/games/delete",{"id":iid},empty=True)
+                # Verify deletion via explicit status, not merely a paginated history omission.
+                response=api.session.get(BASE+"/api/games/get/"+iid,timeout=30,allow_redirects=False)
+                need(response.status_code in (404,410),"Deletion not independently verified; inspect both games before retrying")
+                kept=api.call("/api/games/get/"+nid)
+                need(native_tag(kept) and signature(m,kept),"Native record not verified after deletion")
+                db.execute("UPDATE reconciliation SET phase='verified' WHERE match_id=?",(mid,))
+                db.execute("INSERT OR REPLACE INTO ledger VALUES (?,'reconciled',?)",(mid,nid))
+                return render(rows=None,message="Duplicate removed; native record preserved.",native_id=nid)
+    except Exception as e:
+        return render(rows=None,error=str(e)+" — Do not retry an interrupted deletion without checking both records."),400
