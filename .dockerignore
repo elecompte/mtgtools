@@ -4,3 +4,6 @@
 **/*.py[cod]
 lifetrinket-pwa/
 npm-debug.log
+
+.env
+.env.*
