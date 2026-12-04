@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Game Sync · MTG Tools{% endblock %}
+{% block page %}game-sync{% endblock %}
+{% block content %}
+<style>
+.sync-wrap{max-width:900px;margin:auto;padding:24px 16px 60px}.sync-panel{padding:16px;border:1px solid #8066aa66;border-radius:12px;margin:12px 0;background:#8066aa12}.sync-wrap button{padding:10px 16px;border-radius:9px;border:1px solid #9575cc;background:#7044ba;color:white;cursor:pointer}.sync-wrap select{max-width:100%;padding:8px}.sync-wrap h1{margin-bottom:8px}.sync-wrap p{line-height:1.5}.sync-line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sync-muted{opacity:.8}.sync-error{border-color:#c86161}.sync-wrap label{display:block;margin:12px 0}.sync-wrap a{overflow-wrap:anywhere}.sync-wrap .sync-check{display:flex;gap:8px;align-items:start}.sync-wrap .sync-check input{width:auto}
+</style>
+<main class="sync-wrap">
+<h1>Game Sync</h1><p class="sync-muted">Convoke → Mythic Track · Private historical imports</p>
+<form method="post" action="{{ url_for('game_sync.check') }}"><button>Check Now</button></form>
+{% if error %}<div class="sync-panel sync-error" role="alert">{{ error }}</div>{% endif %}
+{% if success %}<div class="sync-panel">Import verified. <a href="https://www.mythictrack.com/games/{{ success }}" target="_blank" rel="noopener">View in Mythic Track</a></div>{% endif %}
+{% if rows is not none %}
+<p>{{ rows|length }} Convoke games · {{ count }} Mythic Track records (including pending). History completeness is not guaranteed.</p>
+{% for row in rows|sort(attribute='status',reverse=true) %}
+<div class="sync-panel"><div class="sync-line"><strong>{{ row.match.roomName }}</strong><span>{{ row.status }}</span></div>
+<p class="sync-muted">{{ row.match.endedAt or 'Unknown date' }} · {{ row.match.durationMinutes or '?' }} min · {{ row.match.endedOnTurn or '?' }} turns</p>
+{% for p in row.match.players %}<div>{{ p.name }} — {{ p.commanderName or 'Unknown commander' }}{% if p.secondaryCommanderName %} + {{ p.secondaryCommanderName }}{% endif %}{% if p.id in (row.match.winnerIds or []) %} 🏆{% endif %}</div>{% endfor %}
+{% if row.gid %}<p><a href="https://www.mythictrack.com/games/{{ row.gid }}" target="_blank" rel="noopener">View related Mythic Track game</a></p>{% endif %}
+{% if row.status=='Ready for review' %}<form method="post" action="{{ url_for('game_sync.review') }}"><input type="hidden" name="match_id" value="{{ row.match.matchId }}"><button>Review &amp; Import</button></form>{% endif %}
+</div>{% endfor %}
+{% if ledger %}<h2>Import ledger</h2>{% for mid, phase, gid in ledger %}<p>{{ mid }} — {{ phase }}{% if gid %} · <a href="https://www.mythictrack.com/games/{{ gid }}">Open game</a>{% endif %}</p>{% endfor %}{% endif %}
+{% endif %}
+{% if plan %}
+<h2>Review {{ match.roomName }}</h2>
+<p>Confirm the actual turn order and player mappings. Unknown mulligans and bracket remain blank. Win condition is recorded as unknown. Partner commander imports are not yet live-tested.</p>
+<form method="post" action="{{ url_for('game_sync.apply_import') }}">
+<input type="hidden" name="match_id" value="{{ match.matchId }}">
+{% for p in plan %}<div class="sync-panel"><strong>{{ p.name }} → {{ p.target }}</strong>{% if p.cid|int in match.winnerIds %} 🏆{% endif %}<div>{{ p.commander.name }}</div><input type="hidden" name="mapping_{{ p.cid }}" value="{{ p.id or 'new' }}"></div>{% endfor %}
+{% for p in plan %}{% set i=loop.index0 %}<label>Turn {{ loop.index }} <select name="order" required>{% for q in plan %}<option value="{{ q.cid }}"{% if loop.index0==i %} selected{% endif %}>{{ q.name }}</option>{% endfor %}</select></label>{% endfor %}
+<label class="sync-check"><input type="checkbox" name="confirm" value="yes" required> I verified the turn order, player identities and missing-game status. Create missing player records and import this private game.</label>
+<button>Import this game</button></form>
+{% endif %}
+</main>
+{% endblock %}

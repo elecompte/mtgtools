@@ -16,6 +16,8 @@ from watchlist import watchlist
 app.register_blueprint(watchlist)
 from obs import obs
 app.register_blueprint(obs)
+from game_sync import game_sync
+app.register_blueprint(game_sync)
 
 STORES = [
     {

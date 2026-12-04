@@ -1,13 +1,24 @@
 {% extends "base.html" %}
 {% block title %}MTG Tools{% endblock %}
 {% block page %}home{% endblock %}
-{% block nav %}<a href="/obs/control">OBS controls ↗</a>{% endblock %}
 {% block content %}
-<main class="library"><header class="hero"><h1>Tabletop tools</h1></header><h2>Calculators & trackers</h2><a class="lookup-link" href="/tokens"><div><strong>Statue tokens</strong><small>Battlefield tracker & OBS display</small></div><span>→</span></a><div class="gallery">
-<a class="entry" href="/valet"><picture><source media="(max-width: 600px)" srcset="/static/img/valetbutton.jpg"><img src="/static/img/valetbutton.png" alt=""></picture><div><strong>Devilish Valet</strong><small>Creature ETBs & power</small></div><span aria-hidden="true">↗</span></a>
-<a class="entry" href="/krenko"><picture><img src="/static/img/krenko.jpg" alt=""></picture><div><strong>Krenko</strong><small>Goblin tokens</small></div><span aria-hidden="true">↗</span></a>
-<a class="entry" href="/animpakal"><picture><img src="/static/img/lands.jpg" alt=""></picture><div><strong>Anim Pakal</strong><small>Gnome activations</small></div><span aria-hidden="true">↗</span></a>
-<a class="entry" href="/scuteswarm"><picture><img src="/static/img/scuteswarm.png" alt=""></picture><div><strong>Scute Swarm</strong><small>Landfall calculator</small></div><span aria-hidden="true">↗</span></a>
-<a class="entry" href="/mana"><picture><img src="/static/img/wubrg.png" alt=""></picture><div><strong>Floating mana</strong><small>Mana pool tracker</small></div><span aria-hidden="true">↗</span></a>
-</div><h2>Card lookup</h2><a class="lookup-link" href="/import"><img src="/static/img/portals.png" alt=""><div><strong>Portals</strong><small>Find cards across stores</small></div><span>→</span></a><a class="lookup-link" href="/watchlist" style="margin-top:12px"><img src="/static/img/portals.png" alt=""><div><strong>Watchlist</strong><small>Watched cards & store availability</small></div><span>→</span></a></main>
+<style>
+.home-hub{max-width:1000px;margin:auto;padding:24px 16px 48px}.home-hub h1{font-size:clamp(28px,5vw,42px);margin:0}.home-hub header p,.hub-card small{opacity:.8}.hub-section{margin-top:28px}.hub-section h2{font-size:18px;margin:0 0 12px}.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}.hub-card{display:flex;align-items:center;gap:14px;padding:18px;min-height:80px;border:1px solid #71618a66;border-radius:14px;background:#71618a16;color:inherit;text-decoration:none}.hub-card:hover,.hub-card:focus-visible{background:#8763ba33;border-color:#a48bd4}.hub-card img{width:52px;height:52px;object-fit:cover;border-radius:8px}.hub-card strong,.hub-card small{display:block}.hub-card small{margin-top:5px;line-height:1.4}.hub-card .arrow{margin-left:auto;opacity:.7}.hub-icon{font-size:25px;width:40px;text-align:center;flex-shrink:0}.home-hub header{padding:16px 0}.hub-card.feature{border-color:#a48bd4;background:#8763ba20}@media(max-width:500px){.hub-grid{grid-template-columns:1fr}.hub-card{min-height:64px;padding:14px}}
+</style>
+<main class="home-hub">
+<header><h1>MTG Tools</h1><p>Your tabletop companion — choose what you want to do.</p></header>
+{% set sections = [
+('During a game', [('Token Tracker','Manage tokens, counters, buffs and combat','/tokens','♟',''),('Mana Tracker','Keep track of floating mana','/mana','◈',''),('OBS Controls','Choose what your stream displays','/obs/control','▣','')]),
+('Game history', [('Game Sync','Compare Convoke games with Mythic Track','/game-sync','↻','')]),
+('Card shopping', [('Portals Search','Find cards across all stores','/import','','/static/img/portals.png'),('Watchlist','Track card availability','/watchlist','','/static/img/portals.png')]),
+('Commander calculators', [('Devilish Valet','Creature ETBs and power','/valet','','/static/img/valetbutton.png'),('Krenko','Goblin token calculator','/krenko','','/static/img/krenko.jpg'),('Anim Pakal','Gnome token calculator','/animpakal','','/static/img/lands.jpg'),('Scute Swarm','Landfall calculator','/scuteswarm','','/static/img/scuteswarm.png')])
+] %}
+{% for heading, entries in sections %}
+<section class="hub-section"><h2>{{ heading }}</h2><div class="hub-grid">
+{% for name, description, href, icon, image in entries %}
+<a class="hub-card{% if href == '/tokens' or href == '/game-sync' %} feature{% endif %}" href="{{ href }}">{% if image %}<img src="{{ image }}" alt="">{% else %}<span class="hub-icon" aria-hidden="true">{{ icon }}</span>{% endif %}<div><strong>{{ name }}</strong><small>{{ description }}</small></div><span class="arrow" aria-hidden="true">→</span></a>
+{% endfor %}
+</div></section>
+{% endfor %}
+</main>
 {% endblock %}

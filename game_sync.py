@@ -1,0 +1,270 @@
+"""Opt-in, manually approved Convoke history synchronization."""
+import os
+import hmac
+import uuid
+import sqlite3
+import datetime
+import collections
+import fcntl
+import requests
+from flask import Blueprint, render_template, request, abort, make_response, redirect, url_for
+
+game_sync = Blueprint("game_sync", __name__, url_prefix="/game-sync")
+BASE = "https://www.api.mythictrack.com"
+
+def need(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+def norm(value):
+    return " ".join((value or "").casefold().split())
+
+def stamp(value):
+    if not value:
+        return None
+    result = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return result.replace(tzinfo=datetime.timezone.utc) if result.tzinfo is None else result.astimezone(datetime.timezone.utc)
+
+def configured():
+    return all(os.getenv(k) for k in ("GAME_SYNC_ACCESS_KEY", "CONVOKE_TOKEN", "MYTHIC_USERNAME", "MYTHIC_PASSWORD", "CONVOKE_USER_ID"))
+
+def guard():
+    if not configured():
+        abort(503, "Game Sync is not configured. See GAME_SYNC.md.")
+    auth = request.authorization
+    if not auth or not hmac.compare_digest(auth.username or "", "sync") or not hmac.compare_digest(auth.password or "", os.environ["GAME_SYNC_ACCESS_KEY"]):
+        return make_response("Game Sync authentication required", 401, {"WWW-Authenticate": 'Basic realm="Game Sync"', "Cache-Control": "no-store"})
+    if request.method == "POST":
+        # Reject cross-site form submissions, even with cached Basic credentials.
+        if request.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
+            abort(403)
+        origin = request.headers.get("Origin")
+        if not origin or origin.rstrip("/") != request.host_url.rstrip("/"):
+            # Explicit override for TLS-terminating reverse proxies.
+            if not origin or origin.rstrip("/") != os.getenv("GAME_SYNC_ORIGIN", "").rstrip("/"):
+                abort(403)
+
+@game_sync.before_request
+def protect():
+    return guard()
+
+@game_sync.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers.pop("Access-Control-Allow-Origin", None)
+    response.headers.pop("Access-Control-Allow-Credentials", None)
+    return response
+
+def db_open():
+    db = sqlite3.connect("/data/game-sync.sqlite3", timeout=5, isolation_level=None)
+    db.execute("CREATE TABLE IF NOT EXISTS ledger (match_id TEXT PRIMARY KEY, phase TEXT NOT NULL, game_id TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS mappings (convoke_id TEXT PRIMARY KEY, mythic_id TEXT, phase TEXT NOT NULL)")
+    return db
+
+class Mythic:
+    def __init__(self):
+        self.session = requests.Session()
+        self.session.headers.update({"Origin": "https://www.mythictrack.com", "Accept": "application/json", "User-Agent": "MTGTools/1.0"})
+        self.call("/api/auth/login", {"username": os.environ["MYTHIC_USERNAME"], "password": os.environ["MYTHIC_PASSWORD"]}, empty=True)
+
+    def call(self, path, body=None, empty=False, params=None):
+        response = self.session.request("GET" if body is None else "POST", BASE + path, json=body, params=params, timeout=30, allow_redirects=False)
+        need(200 <= response.status_code < 300, "Mythic Track request failed: HTTP %s (%s)" % (response.status_code, path.split("?")[0]))
+        if empty:
+            return None
+        return response.json()
+
+    def history(self, matches):
+        # Query both unfiltered and relevant calendar dates; include pending games.
+        games = {}
+        queries = [{}]
+        dates = [stamp(m.get("endedAt")) for m in matches if m.get("endedAt")]
+        if dates:
+            queries.append({"minDate": (min(dates)-datetime.timedelta(days=1)).isoformat(), "maxDate": (max(dates)+datetime.timedelta(days=1)).isoformat()})
+        for criteria in queries:
+            result = self.call("/api/games/get", criteria)
+            need(isinstance(result, list), "Unexpected Mythic history")
+            games.update({g["id"]: g for g in result})
+        pending = self.call("/api/games/pending")
+        need(isinstance(pending, list), "Unexpected pending history")
+        games.update({g["id"]: g for g in pending})
+        return list(games.values())
+
+def source():
+    token = os.environ["CONVOKE_TOKEN"].strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:]
+    r = requests.get("https://api.convoke.games/api/match/history", headers={"Authorization": "Bearer "+token, "Accept": "application/json", "User-Agent": "MTGTools/1.0"}, params={"limit":50}, timeout=30, allow_redirects=False)
+    need(r.status_code == 200, "Convoke history failed: HTTP %s; check token" % r.status_code)
+    records = r.json()["data"]
+    need(isinstance(records, list), "Unexpected Convoke history")
+    return records
+
+def combined_name(p):
+    a, b = p.get("commanderName"), p.get("secondaryCommanderName")
+    return " || ".join(sorted([a,b]))+" (Partners)" if a and b else a
+
+def classification(m, games, db):
+    mid = m.get("matchId")
+    if not mid:
+        return "Ineligible", None
+    local = db.execute("SELECT phase,game_id FROM ledger WHERE match_id=?", (mid,)).fetchone()
+    if local:
+        return ("Imported" if local[0]=="verified" else "Interrupted — reconcile"), local[1]
+    for g in games:
+        if mid in " ".join(str(g.get(k) or "") for k in ("name","notes","tags")):
+            return ("Existing import" if g.get("gameStatus")==3 else "Interrupted — reconcile"), g["id"]
+    for t in m.get("trackingSources") or []:
+        if t.get("integrationId") == "mythicTrack":
+            return "Natively tracked", None
+    players = m.get("players") or []
+    winners = m.get("winnerIds") or []
+    if m.get("status")!="completed" or m.get("votingStillOpen") or m.get("endedInDraw") or len(winners)!=1 or sum(p.get("id")==winners[0] for p in players)!=1:
+        return "Ineligible", None
+    if m.get("format")!="commander" or not 3<=len(players)<=4 or len({p.get("id") for p in players})!=len(players) or any(not p.get("id") or not p.get("commanderName") for p in players) or str(os.environ["CONVOKE_USER_ID"]) not in {str(p["id"]) for p in players} or not m.get("endedAt") or not m.get("startedAt") or not isinstance(m.get("durationMinutes"),int) or m["durationMinutes"]<0 or not isinstance(m.get("endedOnTurn"),int) or m["endedOnTurn"]<1:
+        return "Review data", None
+    cs = collections.Counter(norm(combined_name(p)) for p in players)
+    for g in games:
+        ms = collections.Counter(norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]))
+        t = stamp(g.get("createdOn"))
+        near = t and min(abs((t-stamp(m["endedAt"])).total_seconds()),abs((t-stamp(m["startedAt"])).total_seconds()))<=900
+        if cs==ms or near:
+            return "Possible duplicate — review", g["id"]
+    return "Ready for review", None
+
+def card(api, name):
+    found = api.call("/api/decks/cardSearch", params={"name":name})
+    exact = [x for x in found if norm(x.get("name"))==norm(name)]
+    need(len(exact)==1 and exact[0].get("scryfallId") and exact[0].get("imageUri"), "Commander lookup ambiguous or missing: "+name)
+    c=exact[0]
+    return {**{k:c.get(k) for k in ("name","scryfallId","imageUri","cmc","edhrecRank")}, "colors":c.get("colors") or [], "relatedUris":c.get("relatedUris") or {}}
+
+def commander(api,p):
+    a=card(api,p["commanderName"])
+    if p.get("secondaryCommanderName"):
+        b=card(api,p["secondaryCommanderName"])
+        return {"name":combined_name(p), "colors":[c for c in "WUBRG" if c in set(a["colors"]+b["colors"])], "imageUri":a["imageUri"], "imageUriPartner":b["imageUri"], "relatedUris":a["relatedUris"], "scryfallId":None,"edhrecRank":None,"cmc":None}
+    a["colors"]=[c for c in "WUBRG" if c in a["colors"]]
+    return a
+
+def mapping_plan(api,m,db):
+    existing=api.call("/api/players/get")
+    need(isinstance(existing,list),"Unexpected player list")
+    own=[p for p in existing if p.get("isYou")]
+    need(len(own)==1,"Cannot uniquely identify your Mythic account")
+    details={str(p["id"]):p.get("name") for p in m.get("participantDetails",[])}
+    plan=[]
+    for p in m["players"]:
+        cid=str(p["id"])
+        name=details.get(cid) or p["name"]
+        if cid==str(os.environ["CONVOKE_USER_ID"]):
+            candidates=own
+        else:
+            saved=db.execute("SELECT mythic_id,phase FROM mappings WHERE convoke_id=?",(cid,)).fetchone()
+            if saved:
+                need(saved[1]=="resolved","Previous player creation unresolved; reconcile first")
+                candidates=[x for x in existing if x.get("id")==saved[0]]
+                need(len(candidates)==1,"Saved player mapping missing")
+            else:
+                candidates=[x for x in existing if str(x.get("convokeUserId"))==cid]
+                if not candidates:
+                    candidates=[x for x in existing if any(norm(x.get(k)) in {norm(name),norm(p.get("name"))} for k in ("name","username","friendlyName","convokeUsername"))]
+            need(len(candidates)<=1,"Ambiguous player: "+name)
+            if candidates:
+                need(not candidates[0].get("isYou") and str(candidates[0].get("convokeUserId")) in ("None","",cid),"Conflicting player identity: "+name)
+        plan.append({"cid":cid,"name":name,"id":candidates[0]["id"] if candidates else None,"target":candidates[0].get("name") if candidates else "Create new player","commander":commander(api,p)})
+    ids=[p["id"] for p in plan if p["id"]]
+    need(len(ids)==len(set(ids)),"Player mapping collision")
+    return plan
+
+def render(**context):
+    return render_template("game_sync.html", **context)
+
+@game_sync.get("")
+def home():
+    return render(rows=None)
+
+@game_sync.post("/check")
+def check():
+    try:
+        matches=source()
+        api=Mythic()
+        games=api.history(matches)
+        with db_open() as db:
+            rows=[{"match":m,"status":classification(m,games,db)[0],"gid":classification(m,games,db)[1]} for m in matches]
+            ledger=db.execute("SELECT match_id,phase,game_id FROM ledger ORDER BY rowid DESC").fetchall()
+        return render(rows=rows, count=len(games), ledger=ledger)
+    except Exception as e:
+        return render(error=str(e), rows=None),400
+
+def select_match(mid):
+    mid=str(uuid.UUID(mid))
+    records=source()
+    matches=[m for m in records if m.get("matchId")==mid]
+    need(len(matches)==1,"Match missing or ambiguous")
+    return matches[0]
+
+@game_sync.post("/review")
+def review():
+    try:
+        m=select_match(request.form["match_id"])
+        api=Mythic()
+        with db_open() as db:
+            need(classification(m,api.history([m]),db)[0]=="Ready for review","Match is no longer eligible")
+            plan=mapping_plan(api,m,db)
+        return render(match=m,plan=plan,rows=None)
+    except Exception as e:
+        return render(error=str(e),rows=None),400
+
+@game_sync.post("/import")
+def apply_import():
+    try:
+        need(request.form.get("confirm")=="yes","Confirm player mappings and turn order")
+        with open("/data/game-sync.lock","a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with db_open() as db:
+                m=select_match(request.form["match_id"])
+                api=Mythic()
+                need(classification(m,api.history([m]),db)[0]=="Ready for review","Match is no longer eligible")
+                plan=mapping_plan(api,m,db)
+                order=request.form.getlist("order")
+                need(len(order)==len(plan) and set(order)=={p["cid"] for p in plan},"Invalid turn order")
+                # Verify exact identity choices shown in the review have not changed.
+                for p in plan:
+                    need(request.form.get("mapping_"+p["cid"])==(p["id"] or "new"),"Player mapping changed; review again")
+                byid={p["cid"]:p for p in plan}
+                ordered=[byid[c] for c in order]
+                for p in ordered:
+                    if not p["id"]:
+                        db.execute("INSERT INTO mappings VALUES (?,NULL,'creating')",(p["cid"],))
+                        api.call("/api/players/create",{"name":p["name"],"convokeUsername":p["name"],"convokeUserId":p["cid"],"isRandom":False},empty=True)
+                        found=[x for x in api.call("/api/players/get") if not x.get("isYou") and (str(x.get("convokeUserId"))==p["cid"] or norm(x.get("name"))==norm(p["name"]))]
+                        need(len(found)==1,"Created player unresolved; do not retry")
+                        p["id"]=found[0]["id"]
+                        db.execute("UPDATE mappings SET mythic_id=?,phase='resolved' WHERE convoke_id=?",(p["id"],p["cid"]))
+                    else:
+                        db.execute("INSERT OR IGNORE INTO mappings VALUES (?,?,'resolved')",(p["cid"],p["id"]))
+                need(len({p["id"] for p in ordered})==len(ordered),"Player mapping collision")
+                need(classification(m,api.history([m]),db)[0]=="Ready for review","New duplicate detected")
+                mid=m["matchId"]
+                marker="Convoke match "+mid
+                players=[{"playerId":p["id"],"turnOrder":i,"mulligans":None,"commander":p["commander"]} for i,p in enumerate(ordered,1)]
+                payload={"name":str(m.get("roomName") or "Convoke")+" | "+marker,"gameType":1,"gamePlatform":8,"gameBracket":None,"createdOn":m["endedAt"],"isPublic":False,"players":players}
+                db.execute("INSERT INTO ledger VALUES (?,'creating',NULL)",(mid,))
+                gid=str(uuid.UUID(str(api.call("/api/games/create",payload))))
+                db.execute("UPDATE ledger SET phase='created',game_id=? WHERE match_id=?",(gid,mid))
+                update={"id":gid,"players":players,"gameTimeInMinutes":m["durationMinutes"],"totalTurns":m["endedOnTurn"],"gameWasDraw":False,"turnLogs":[],"keyCards":[],"customStatsUpdateModel":[]}
+                api.call("/api/games/saveGameTime",update,empty=True)
+                db.execute("UPDATE ledger SET phase='time-saved' WHERE match_id=?",(mid,))
+                winner=byid[str(m["winnerIds"][0])]["id"]
+                update.update(winner=winner,winCondition=99,notes=marker,tags=["Convoke","GameSync"],isPublic=False)
+                api.call("/api/games/savePostGame",update,empty=True)
+                db.execute("UPDATE ledger SET phase='results-saved' WHERE match_id=?",(mid,))
+                g=api.call("/api/games/get/"+gid)
+                actual={(p.get("player") or {}).get("id"):(p.get("turnOrder"),norm((p.get("commander") or {}).get("name"))) for p in g.get("players",[])}
+                expected={p["playerId"]:(p["turnOrder"],norm(p["commander"]["name"])) for p in players}
+                need(g.get("gameStatus")==3 and g.get("platform")==8 and g.get("gameType")==1 and g.get("gameTimeInMinutes")==m["durationMinutes"] and g.get("totalTurns")==m["endedOnTurn"] and g.get("isPublic") is False and actual==expected and [(p.get("player") or {}).get("id") for p in g.get("players",[]) if p.get("isWinner")]==[winner] and abs((stamp(g["createdOn"])-stamp(m["endedAt"])).total_seconds())<2,"Game created but verification failed; reconcile ledger before retry")
+                db.execute("UPDATE ledger SET phase='verified' WHERE match_id=?",(mid,))
+                return render(success=gid,rows=None)
+    except Exception as e:
+        return render(error=str(e)+" — If any writes were attempted, inspect the ledger before retrying.",rows=None),400
