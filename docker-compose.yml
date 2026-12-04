@@ -3,6 +3,13 @@ services:
     image: mtgtools:latest
     pull_policy: build
     container_name: mtgtools
+    environment:
+      GAME_SYNC_ACCESS_KEY: ${GAME_SYNC_ACCESS_KEY:-}
+      CONVOKE_TOKEN: ${CONVOKE_TOKEN:-}
+      MYTHIC_USERNAME: ${MYTHIC_USERNAME:-}
+      MYTHIC_PASSWORD: ${MYTHIC_PASSWORD:-}
+      CONVOKE_USER_ID: ${CONVOKE_USER_ID:-}
+      GAME_SYNC_ORIGIN: ${GAME_SYNC_ORIGIN:-}
     restart: always
     build:
       context: .
