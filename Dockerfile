@@ -1,5 +1,5 @@
 # For more information, please refer to https://aka.ms/vscode-docker-python
-FROM mcr.microsoft.com/playwright/python:v1.56.1-noble
+FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
 
 EXPOSE 5002
 

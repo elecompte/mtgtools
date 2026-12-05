@@ -21,6 +21,7 @@ services:
       - 5002:5002
   watchlist:
     image: mtgtools:latest
+    pull_policy: never
     restart: always
     command: ["python", "watchlist.py"]
     volumes:
