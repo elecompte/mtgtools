@@ -4,8 +4,6 @@ Only the authenticated Game Sync routes can operate this browser. No CDP or
 VNC port is exposed. Browser state is ephemeral; only the verified Convoke
 session is saved by convoke_auth.
 """
-import io
-import os
 import queue
 import secrets
 import threading
@@ -41,9 +39,9 @@ class Login:
         self.thread.start()
 
     def run(self):
-        from playwright.sync_api import sync_playwright
         start = last = time.monotonic()
         try:
+            from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(headless=True, args=["--disable-dev-shm-usage"])
                 try:
