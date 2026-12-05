@@ -3,13 +3,14 @@
 {% block page %}game-sync{% endblock %}
 {% block content %}
 <style>
-.sync-wrap{max-width:900px;margin:auto;padding:24px 16px 60px}.sync-panel{padding:16px;border:1px solid #8066aa66;border-radius:12px;margin:12px 0;background:#8066aa12}.sync-wrap button{padding:10px 16px;border-radius:9px;border:1px solid #9575cc;background:#7044ba;color:white;cursor:pointer}.sync-wrap select{max-width:100%;padding:8px}.sync-wrap h1{margin-bottom:8px}.sync-wrap p{line-height:1.5}.sync-line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sync-muted{opacity:.8}.sync-error{border-color:#c86161}.sync-wrap label{display:block;margin:12px 0}.sync-wrap a{overflow-wrap:anywhere}.sync-wrap .sync-check{display:flex;gap:8px;align-items:start}.sync-wrap .sync-check input{width:auto}
+.sync-wrap{max-width:900px;margin:auto;padding:24px 16px 60px}.sync-panel{padding:16px;border:1px solid #8066aa66;border-radius:12px;margin:12px 0;background:#8066aa12}.sync-signin{display:inline-block;padding:12px 16px;border-radius:9px;background:#7044ba;color:white;text-decoration:none}.sync-wrap button{padding:10px 16px;border-radius:9px;border:1px solid #9575cc;background:#7044ba;color:white;cursor:pointer}.sync-wrap select{max-width:100%;padding:8px}.sync-wrap h1{margin-bottom:8px}.sync-wrap p{line-height:1.5}.sync-line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sync-muted{opacity:.8}.sync-error{border-color:#c86161}.sync-wrap label{display:block;margin:12px 0}.sync-wrap a{overflow-wrap:anywhere}.sync-wrap .sync-check{display:flex;gap:8px;align-items:start}.sync-wrap .sync-check input{width:auto}
 </style>
 <main class="sync-wrap">
 <h1>Game Sync</h1><p class="sync-muted">Convoke → Mythic Track · Private historical imports</p>
 <details class="sync-panel"{% if convoke_auth.mode=='Not connected' %} open{% endif %}><summary>Convoke connection · {{ convoke_auth.mode }}</summary>
 {% if convoke_auth.last_verified %}<p>Last verified (UTC): {{ convoke_auth.last_verified }}</p>{% endif %}
-<p>Sign in normally on Convoke, then paste the value of the <code>__Secure-better-auth.session_token</code> cookie. A fresh JWT is requested for each history check. Reconnect here if the underlying session expires.</p>
+<p><a href="{{ url_for('game_sync.browser_signin') }}" target="_blank" rel="noopener" class="sync-signin">Sign in to Convoke ↗</a></p>
+<p>Manual fallback: sign in normally on Convoke, then paste the value of the <code>__Secure-better-auth.session_token</code> cookie. A fresh JWT is requested for each history check. Reconnect here if the underlying session expires.</p>
 <form method="post" action="{{ url_for('game_sync.connect_convoke') }}" autocomplete="off"><label>Session cookie <input type="password" name="session_cookie" required autocomplete="off" spellcheck="false"></label><button>Connect / Reconnect</button></form></details>
 <form method="post" action="{{ url_for('game_sync.check') }}"><button>Check Now</button></form>
 <details class="sync-panel"><summary>Settings · {{ grace }}-hour grace period</summary><form method="post" action="{{ url_for('game_sync.settings') }}"><label>Wait after game completion (hours) <input type="number" name="grace_hours" min="0" max="168" value="{{ grace }}" required></label><button>Save settings</button></form></details>
