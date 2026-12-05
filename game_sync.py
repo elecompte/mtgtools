@@ -7,9 +7,8 @@ import datetime
 import collections
 import fcntl
 import requests
-from convoke_auth import history as convoke_history, connect as convoke_connect, auth_status
+from convoke_auth import history as convoke_history, connect as convoke_connect, auth_status, send_otp, verify_otp, otp_pending
 from flask import Blueprint, render_template, request, abort, make_response, redirect, url_for, jsonify
-import convoke_browser
 
 game_sync = Blueprint("game_sync", __name__, url_prefix="/game-sync")
 BASE = "https://www.api.mythictrack.com"
@@ -235,6 +234,7 @@ def render(**context):
     with db_open() as db:
         context.setdefault("grace",grace_hours(db))
     context.setdefault("convoke_auth", auth_status())
+    context.setdefault("otp", otp_pending())
     return render_template("game_sync.html", **context)
 
 @game_sync.get("")
@@ -385,29 +385,23 @@ def connect_convoke():
     except Exception as e:
         return render(rows=None,error=str(e)),400
 
+
 @game_sync.get("/sign-in")
-def browser_signin():
-    response=make_response(render_template("convoke_signin.html"))
-    response.headers["X-Frame-Options"]="DENY"
-    response.headers["Referrer-Policy"]="no-referrer"
-    return response
+def email_signin():
+    return render(rows=None,show_signin=True)
 
-@game_sync.post("/sign-in/start")
-def browser_start():
+@game_sync.post("/sign-in/send")
+def email_send():
     try:
-        return jsonify(login_id=convoke_browser.start())
+        send_otp(request.form.get("email",""))
+        return render(rows=None,show_signin=True,message="Check your email for the Convoke verification code.")
     except ValueError as e:
-        return jsonify(message=str(e)),409
+        return render(rows=None,show_signin=True,error=str(e)),400
 
-@game_sync.post("/sign-in/action")
-def browser_action():
-    data=request.get_json(silent=True) or {}
-    if not isinstance(data,dict) or not isinstance(data.get("login_id"),str):
-        abort(400)
-    action=data.get("action")
-    if action not in ("frame","click","type","key","scroll","link","finish","cancel"):
-        abort(400)
-    result=convoke_browser.operate(data["login_id"],action,data)
-    if "image" in result:
-        return make_response(result["image"],200,{"Content-Type":"image/jpeg"})
-    return jsonify(result)
+@game_sync.post("/sign-in/verify")
+def email_verify():
+    try:
+        verify_otp(request.form.get("otp",""))
+        return render(rows=None,message="Convoke signed in. Session saved and game history verified.")
+    except ValueError as e:
+        return render(rows=None,show_signin=True,error=str(e)),400

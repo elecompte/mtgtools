@@ -7,11 +7,17 @@
 </style>
 <main class="sync-wrap">
 <h1>Game Sync</h1><p class="sync-muted">Convoke → Mythic Track · Private historical imports</p>
-<details class="sync-panel"{% if convoke_auth.mode=='Not connected' %} open{% endif %}><summary>Convoke connection · {{ convoke_auth.mode }}</summary>
+<details class="sync-panel"{% if convoke_auth.mode=='Not connected' or show_signin %} open{% endif %}><summary>Convoke connection · {{ convoke_auth.mode }}</summary>
 {% if convoke_auth.last_verified %}<p>Last verified (UTC): {{ convoke_auth.last_verified }}</p>{% endif %}
-<p><a href="{{ url_for('game_sync.browser_signin') }}" target="_blank" rel="noopener" class="sync-signin">Sign in to Convoke ↗</a></p>
-<p>Manual fallback: sign in normally on Convoke, then paste the value of the <code>__Secure-better-auth.session_token</code> cookie. A fresh JWT is requested for each history check. Reconnect here if the underlying session expires.</p>
-<form method="post" action="{{ url_for('game_sync.connect_convoke') }}" autocomplete="off"><label>Session cookie <input type="password" name="session_cookie" required autocomplete="off" spellcheck="false"></label><button>Connect / Reconnect</button></form></details>
+<p>Sign in with your email. MTGTools will keep your session and renew access tokens automatically.</p>
+<form method="post" action="{{ url_for('game_sync.email_send') }}" autocomplete="off"><label>Email address <input type="email" name="email" value="{{ otp.email }}" required maxlength="254" autocomplete="email"></label><button>{% if otp.ready %}Send another code{% else %}Send sign-in code{% endif %}</button></form>
+{% if otp.ready %}
+<form method="post" action="{{ url_for('game_sync.email_verify') }}" autocomplete="off"><label>Verification code <input name="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="000000"></label><button>Verify &amp; connect</button></form>
+<p class="sync-muted">Code requested for {{ otp.email }}. Check your email. Wait at least 60 seconds before resending.</p>
+{% endif %}
+<details><summary>Manual cookie fallback</summary><p>Paste the exact value of the <code>__Secure-better-auth.session_token</code> cookie if email sign-in is unavailable.</p>
+<form method="post" action="{{ url_for('game_sync.connect_convoke') }}" autocomplete="off"><label>Session cookie <input type="password" name="session_cookie" required autocomplete="off" spellcheck="false"></label><button>Connect manually</button></form></details>
+</details>
 <form method="post" action="{{ url_for('game_sync.check') }}"><button>Check Now</button></form>
 <details class="sync-panel"><summary>Settings · {{ grace }}-hour grace period</summary><form method="post" action="{{ url_for('game_sync.settings') }}"><label>Wait after game completion (hours) <input type="number" name="grace_hours" min="0" max="168" value="{{ grace }}" required></label><button>Save settings</button></form></details>
 {% if message %}<div class="sync-panel" role="status">{{ message }}{% if native_id %} <a href="https://www.mythictrack.com/games/{{ native_id }}">View native game</a>{% endif %}</div>{% endif %}

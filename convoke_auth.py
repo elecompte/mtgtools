@@ -5,6 +5,8 @@ import re
 import fcntl
 import tempfile
 import datetime
+import time
+from urllib.parse import quote
 import requests
 
 COOKIE = "__Secure-better-auth.session_token"
@@ -53,7 +55,7 @@ def request_token(value):
     except requests.RequestException:
         raise ValueError("Convoke authentication network request failed") from None
     if r.status_code!=200:
-        raise ValueError("Convoke session renewal failed (HTTP %s). Reconnect with a fresh session cookie."%r.status_code)
+        raise ValueError("Convoke session renewal failed (HTTP %s). Sign in again with an email code."%r.status_code)
     token=r.headers.get("token")
     if not token:
         try:
@@ -116,10 +118,10 @@ def history():
         if token.lower().startswith("bearer "):
             token=token[7:]
         if not token:
-            raise ValueError("Convoke not connected. Add your session cookie in Connection settings.")
+            raise ValueError("Convoke not connected. Sign in with an email code in Connection settings.")
         status,rows=fetch_history(token)
         if status!=200:
-            raise ValueError("Convoke history failed: HTTP %s. Connect a session cookie to renew automatically."%status)
+            raise ValueError("Convoke history failed: HTTP %s. Sign in with an email code to renew automatically."%status)
         return rows
 
 def auth_status():
@@ -131,3 +133,89 @@ def auth_status():
     if os.getenv("CONVOKE_TOKEN"):
         return {"mode":"Manual bearer token"}
     return {"mode":"Not connected"}
+
+OTP_STATE="/data/convoke-otp.json"
+
+def otp_state():
+    try:
+        with open(OTP_STATE) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+def save_otp(data):
+    fd,tmp=tempfile.mkstemp(prefix=".convoke-otp-",dir="/data")
+    try:
+        with os.fdopen(fd,"w") as f:
+            json.dump(data,f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp,OTP_STATE)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+def otp_request(path, payload):
+    try:
+        r=requests.post(AUTH+path,json=payload,headers={
+            "Accept":"application/json","User-Agent":"Mozilla/5.0",
+            "Origin":AUTH,"Referer":AUTH+"/en/login"
+        },timeout=20,allow_redirects=False)
+    except requests.RequestException:
+        raise ValueError("Convoke sign-in network request failed. Check your connection.") from None
+    if r.status_code==429:
+        raise ValueError("Convoke is rate limiting sign-in. Wait before trying again.")
+    if not 200<=r.status_code<300:
+        raise ValueError("Convoke sign-in rejected (HTTP %s). Check your email or request a fresh code."%r.status_code)
+    return r
+
+def send_otp(email):
+    email=email.strip()
+    if len(email)>254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):
+        raise ValueError("Enter a valid email address.")
+    with lock():
+        pending=otp_state()
+        if time.time()-pending.get("sent",0)<60:
+            raise ValueError("Wait at least 60 seconds before requesting another code.")
+        # Record the attempt before the network call to avoid repeated sends.
+        save_otp({"email":email,"sent":time.time(),"attempts":0,"ready":False})
+        otp_request("/api/auth/email-otp/send-verification-otp",{"email":email,"type":"sign-in"})
+        save_otp({"email":email,"sent":time.time(),"attempts":0,"ready":True})
+
+def verify_otp(code):
+    code=code.strip()
+    if not re.fullmatch(r"[0-9]{6}",code):
+        raise ValueError("Enter the six-digit code from Convoke.")
+    with lock():
+        pending=otp_state()
+        if not pending.get("ready") or time.time()-pending.get("sent",0)>600:
+            raise ValueError("Request a new email code first.")
+        if pending.get("attempts",0)>=5:
+            raise ValueError("Too many attempts. Request a new code.")
+        pending["attempts"]=pending.get("attempts",0)+1
+        save_otp(pending)
+        r=otp_request("/api/auth/sign-in/email-otp",{"email":pending["email"],"otp":code})
+        # Prefer the actual signed session cookie; the auth header is not
+        # necessarily a match-history JWT. Verify renewal before saving.
+        candidates=[c.value for c in r.cookies if c.name==COOKIE and c.domain.lstrip(".") in ("convoke.games","") and c.value]
+        header=r.headers.get("set-auth-token","").strip()
+        if header.lower().startswith("bearer "):
+            header=header[7:].strip()
+        if header:
+            # Better Auth may return a decoded signed cookie in this header.
+            candidates.extend([header,quote(header,safe="%")])
+        pending["ready"]=False
+        save_otp(pending)
+        if not candidates:
+            raise ValueError("Sign-in succeeded but Convoke returned no session credential.")
+        for candidate in dict.fromkeys(candidates):
+            try:
+                verified_session(clean(candidate))
+                return
+            except ValueError:
+                continue
+        raise ValueError("Email code accepted, but automatic JWT renewal could not be verified. Your previous connection was preserved. Use manual cookie connection or request a new code.")
+
+def otp_pending():
+    data=otp_state()
+    return {"email":data.get("email",""),"ready":bool(data.get("ready") and time.time()-data.get("sent",0)<=600 and data.get("attempts",0)<5)}
