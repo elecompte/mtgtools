@@ -7,6 +7,7 @@ import datetime
 import collections
 import fcntl
 import requests
+from convoke_auth import history as convoke_history, connect as convoke_connect, auth_status
 from flask import Blueprint, render_template, request, abort, make_response, redirect, url_for
 
 game_sync = Blueprint("game_sync", __name__, url_prefix="/game-sync")
@@ -26,7 +27,7 @@ def stamp(value):
     return result.replace(tzinfo=datetime.timezone.utc) if result.tzinfo is None else result.astimezone(datetime.timezone.utc)
 
 def configured():
-    return all(os.getenv(k) for k in ("GAME_SYNC_ACCESS_KEY", "CONVOKE_TOKEN", "MYTHIC_USERNAME", "MYTHIC_PASSWORD", "CONVOKE_USER_ID"))
+    return all(os.getenv(k) for k in ("GAME_SYNC_ACCESS_KEY", "MYTHIC_USERNAME", "MYTHIC_PASSWORD", "CONVOKE_USER_ID"))
 
 def guard():
     if not configured():
@@ -93,14 +94,7 @@ class Mythic:
         return list(games.values())
 
 def source():
-    token = os.environ["CONVOKE_TOKEN"].strip()
-    if token.lower().startswith("bearer "):
-        token = token[7:]
-    r = requests.get("https://api.convoke.games/api/match/history", headers={"Authorization": "Bearer "+token, "Accept": "application/json", "User-Agent": "MTGTools/1.0"}, params={"limit":50}, timeout=30, allow_redirects=False)
-    need(r.status_code == 200, "Convoke history failed: HTTP %s; check token" % r.status_code)
-    records = r.json()["data"]
-    need(isinstance(records, list), "Unexpected Convoke history")
-    return records
+    return convoke_history()
 
 def combined_name(p):
     a, b = p.get("commanderName"), p.get("secondaryCommanderName")
@@ -239,6 +233,7 @@ def mapping_plan(api,m,db):
 def render(**context):
     with db_open() as db:
         context.setdefault("grace",grace_hours(db))
+    context.setdefault("convoke_auth", auth_status())
     return render_template("game_sync.html", **context)
 
 @game_sync.get("")
@@ -380,3 +375,11 @@ def reconcile():
                 return render(rows=None,message="Duplicate removed; native record preserved.",native_id=nid)
     except Exception as e:
         return render(rows=None,error=str(e)+" — Do not retry an interrupted deletion without checking both records."),400
+
+@game_sync.post("/connect")
+def connect_convoke():
+    try:
+        convoke_connect(request.form.get("session_cookie",""))
+        return render(rows=None,message="Convoke session connected. Fresh JWT and history verified.")
+    except Exception as e:
+        return render(rows=None,error=str(e)),400

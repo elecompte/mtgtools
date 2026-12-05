@@ -5,6 +5,7 @@ services:
     container_name: mtgtools
     environment:
       GAME_SYNC_ACCESS_KEY: ${GAME_SYNC_ACCESS_KEY:-}
+      CONVOKE_SESSION_COOKIE: ${CONVOKE_SESSION_COOKIE:-}
       CONVOKE_TOKEN: ${CONVOKE_TOKEN:-}
       MYTHIC_USERNAME: ${MYTHIC_USERNAME:-}
       MYTHIC_PASSWORD: ${MYTHIC_PASSWORD:-}
