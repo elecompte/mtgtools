@@ -5,6 +5,7 @@ import uuid
 import sqlite3
 import datetime
 import collections
+import re
 import fcntl
 import requests
 from convoke_auth import history as convoke_history, connect as convoke_connect, auth_status, send_otp, verify_otp, otp_pending
@@ -104,6 +105,13 @@ def grace_hours(db):
     row = db.execute("SELECT value FROM sync_settings WHERE key='grace_hours'").fetchone()
     return int(row[0]) if row else 24
 
+def historical_account_ids(db):
+    row = db.execute("SELECT value FROM sync_settings WHERE key='historical_account_ids'").fetchone()
+    return set(row[0].split()) if row else set()
+
+def own_account_ids(db):
+    return historical_account_ids(db) | {str(os.environ["CONVOKE_USER_ID"])}
+
 def marked(g, mid):
     return ("Convoke match "+mid) in " ".join(str(g.get(k) or "") for k in ("name","notes"))
 
@@ -170,7 +178,8 @@ def classification(m, games, db, override=False):
     winners = m.get("winnerIds") or []
     if m.get("status")!="completed" or m.get("votingStillOpen") or m.get("endedInDraw") or len(winners)!=1 or sum(p.get("id")==winners[0] for p in players)!=1:
         return "Ineligible", None
-    if m.get("format")!="commander" or not 3<=len(players)<=4 or len({p.get("id") for p in players})!=len(players) or any(not p.get("id") or not p.get("commanderName") for p in players) or str(os.environ["CONVOKE_USER_ID"]) not in {str(p["id"]) for p in players} or not m.get("endedAt") or not m.get("startedAt") or not isinstance(m.get("durationMinutes"),int) or m["durationMinutes"]<0 or not isinstance(m.get("endedOnTurn"),int) or m["endedOnTurn"]<1:
+    identities = own_account_ids(db)
+    if m.get("format")!="commander" or not 3<=len(players)<=4 or len({p.get("id") for p in players})!=len(players) or any(not p.get("id") or not p.get("commanderName") for p in players) or sum(str(p.get("id")) in identities for p in players)!=1 or not m.get("endedAt") or not m.get("startedAt") or not isinstance(m.get("durationMinutes"),int) or m["durationMinutes"]<0 or not isinstance(m.get("endedOnTurn"),int) or m["endedOnTurn"]<1:
         return "Review data", None
     if any(native_tag(g) and signature(m,g) for g in games):
         return "Natively tracked",next(g["id"] for g in games if native_tag(g) and signature(m,g))
@@ -201,6 +210,9 @@ def commander(api,p):
     return a
 
 def mapping_plan(api,m,db):
+    identities = own_account_ids(db)
+    need(sum(str(p.get("id")) in identities for p in m["players"]) == 1,
+         "Exactly one of your Convoke accounts must be in the game")
     existing=api.call("/api/players/get")
     need(isinstance(existing,list),"Unexpected player list")
     own=[p for p in existing if p.get("isYou")]
@@ -210,7 +222,7 @@ def mapping_plan(api,m,db):
     for p in m["players"]:
         cid=str(p["id"])
         name=details.get(cid) or p["name"]
-        if cid==str(os.environ["CONVOKE_USER_ID"]):
+        if cid in identities:
             candidates=own
         else:
             saved=db.execute("SELECT mythic_id,phase FROM mappings WHERE convoke_id=?",(cid,)).fetchone()
@@ -233,6 +245,9 @@ def mapping_plan(api,m,db):
 def render(**context):
     with db_open() as db:
         context.setdefault("grace",grace_hours(db))
+        context.setdefault("historical_ids", sorted(historical_account_ids(db)))
+        context.setdefault("own_ids", own_account_ids(db))
+    context.setdefault("current_account_id", os.environ["CONVOKE_USER_ID"])
     context.setdefault("convoke_auth", auth_status())
     context.setdefault("otp", otp_pending())
     return render_template("game_sync.html", **context)
@@ -338,9 +353,19 @@ def settings():
     try:
         hours=int(request.form["grace_hours"])
         need(0<=hours<=168,"Choose a grace period between 0 and 168 hours")
+        aliases = None
+        if "historical_account_ids" in request.form:
+            values = request.form["historical_account_ids"]
+            need(len(values)<=2000,"Historical account list is too long")
+            aliases = set(re.split(r"[\s,]+", values.strip())) - {""}
+            need(len(aliases)<=20 and all(re.fullmatch(r"[1-9][0-9]{0,19}", cid) for cid in aliases),
+                 "Enter up to 20 positive numeric Convoke account IDs, separated by commas or new lines")
+            aliases.discard(str(os.environ["CONVOKE_USER_ID"]))
         with db_open() as db:
             db.execute("INSERT OR REPLACE INTO sync_settings VALUES ('grace_hours',?)",(str(hours),))
-        return render(rows=None,message="Grace period saved.")
+            if aliases is not None:
+                db.execute("INSERT OR REPLACE INTO sync_settings VALUES ('historical_account_ids',?)",(" ".join(sorted(aliases)),))
+        return render(rows=None,message="Settings saved. Use Check Now to refresh game eligibility.")
     except Exception as e:
         return render(rows=None,error=str(e)),400
 
