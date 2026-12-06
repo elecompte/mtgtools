@@ -280,6 +280,9 @@ def select_match(mid):
     need(len(matches)==1,"Match missing or ambiguous")
     return matches[0]
 
+def json_requested():
+    return request.accept_mimetypes.best == "application/json"
+
 @game_sync.post("/review")
 def review():
     try:
@@ -289,8 +292,13 @@ def review():
             override=request.form.get("override")=="yes"
             need(classification(m,api.history([m]),db,override)[0]=="Ready for review","Match is no longer eligible")
             plan=mapping_plan(api,m,db)
+        if json_requested():
+            return jsonify(match={key: m.get(key) for key in
+                           ("matchId", "roomName", "endedAt", "durationMinutes", "endedOnTurn")}, plan=plan)
         return render(match=m,plan=plan,rows=None,override=override)
     except Exception as e:
+        if json_requested():
+            return jsonify(error=str(e)),400
         return render(error=str(e),rows=None),400
 
 @game_sync.post("/import")
@@ -344,9 +352,14 @@ def apply_import():
                 expected={p["playerId"]:(p["turnOrder"],norm(p["commander"]["name"])) for p in players}
                 need(g.get("gameStatus")==3 and g.get("platform")==8 and g.get("gameType")==1 and g.get("gameTimeInMinutes")==m["durationMinutes"] and g.get("totalTurns")==m["endedOnTurn"] and g.get("isPublic") is False and actual==expected and [(p.get("player") or {}).get("id") for p in g.get("players",[]) if p.get("isWinner")]==[winner] and abs((stamp(g["createdOn"])-stamp(m["endedAt"])).total_seconds())<2,"Game created but verification failed; reconcile ledger before retry")
                 db.execute("UPDATE ledger SET phase='verified' WHERE match_id=?",(mid,))
+                if json_requested():
+                    return jsonify(success=gid, mappings={p["cid"]: p["id"] for p in ordered})
                 return render(success=gid,rows=None)
     except Exception as e:
-        return render(error=str(e)+" — If any writes were attempted, inspect the ledger before retrying.",rows=None),400
+        message = str(e)+" — If any writes were attempted, inspect the ledger before retrying."
+        if json_requested():
+            return jsonify(error=message),400
+        return render(error=message,rows=None),400
 
 @game_sync.post("/settings")
 def settings():

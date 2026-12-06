@@ -31,6 +31,10 @@
 {% if success %}<div class="sync-panel">Import verified. <a href="https://www.mythictrack.com/games/{{ success }}" target="_blank" rel="noopener">View in Mythic Track</a></div>{% endif %}
 {% if rows is not none %}
 <p>{{ rows|length }} Convoke games · {{ count }} Mythic Track records (including pending). History completeness is not guaranteed.</p>
+{% set eligible = rows|selectattr('status', 'equalto', 'Ready for review')|list %}
+<button type="button" id="sync-import-all"{% if not eligible %} disabled{% endif %}>Import all eligible ({{ eligible|length }})</button>
+<p class="sync-muted">Preview player mappings and confirm turn order for the batch. Games awaiting sync, missing data, or flagged as duplicates are excluded.</p>
+<section id="sync-batch" aria-label="Batch import" hidden></section>
 <label>Filter games <select id="sync-filter"><option value="">All statuses</option>{% for status in rows|map(attribute='status')|unique|sort %}<option>{{ status }}</option>{% endfor %}</select></label>
 <script>document.getElementById('sync-filter').addEventListener('change',function(){document.querySelectorAll('[data-sync-status]').forEach(function(el){el.hidden=!!this.value&&el.dataset.syncStatus!==this.value},this)})</script>
 {% for row in rows|sort(attribute='status',reverse=true) %}
@@ -59,4 +63,5 @@
 <button>Import this game</button></form>
 {% endif %}
 </main>
+<script src="/static/js/game-sync.js?v=batch-1" defer></script>
 {% endblock %}

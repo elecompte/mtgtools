@@ -117,6 +117,85 @@ class HistoricalAccountsTests(unittest.TestCase):
         self.assertIn(b"Review &amp; Import", response.data)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ledger").fetchone()[0], 0)
 
+    def test_json_review_is_read_only_and_rechecks_eligibility(self):
+        self.save("200")
+        api = Mock()
+        api.history.return_value = []
+        api.call.return_value = [{"id": "self", "isYou": True, "name": "Current name"}]
+        with patch.object(sync, "source", return_value=[self.match]), patch.object(sync, "Mythic", return_value=api), patch.object(sync, "commander", side_effect=lambda api, p: {"name": p["commanderName"]}):
+            response = self.client.post("/game-sync/review", data={"match_id": self.match["matchId"]},
+                                        auth=("sync", "test-key"),
+                                        headers={"Origin": "http://localhost", "Accept": "application/json"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["plan"][0]["id"], "self")
+        self.assertEqual(response.json["match"]["matchId"], self.match["matchId"])
+        api.call.assert_called_once_with("/api/players/get")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ledger").fetchone()[0], 0)
+        self.save("")
+        with patch.object(sync, "source", return_value=[self.match]), patch.object(sync, "Mythic", return_value=api):
+            response = self.client.post("/game-sync/review", data={"match_id": self.match["matchId"]},
+                                        auth=("sync", "test-key"),
+                                        headers={"Origin": "http://localhost", "Accept": "application/json"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("eligible", response.json["error"])
+
+    def test_batch_count_excludes_missing_data_and_requires_confirmation(self):
+        self.save("200")
+        missing = copy.deepcopy(self.match)
+        missing["matchId"] = "00000000-0000-4000-8000-000000000002"
+        missing["players"][1]["commanderName"] = None
+        with patch.object(sync, "source", return_value=[self.match, missing]), patch.object(sync, "Mythic") as api:
+            api.return_value.history.return_value = []
+            response = self.client.post("/game-sync/check", auth=("sync", "test-key"),
+                                        headers={"Origin": "http://localhost"})
+        self.assertIn(b"Import all eligible (1)", response.data)
+        with patch.object(sync, "Mythic") as api:
+            response = self.client.post("/game-sync/import", data={"match_id": self.match["matchId"]},
+                                        auth=("sync", "test-key"),
+                                        headers={"Origin": "http://localhost", "Accept": "application/json"})
+            api.assert_not_called()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Confirm", response.json["error"])
+
+    def test_json_import_verifies_and_returns_reusable_player_mappings(self):
+        self.save("200")
+        api = Mock()
+        api.history.return_value = []
+        gid = "00000000-0000-4000-8000-000000000099"
+        players = [{"id": "self", "isYou": True, "name": "You"}] + [
+            {"id": "opponent-" + str(cid), "convokeUserId": str(cid)} for cid in [300, 400, 500]]
+        saved = {}
+
+        def call(path, body=None, **kwargs):
+            if path == "/api/players/get":
+                return players
+            if path == "/api/games/create":
+                saved.update(copy.deepcopy(body))
+                return gid
+            if path in ("/api/games/saveGameTime", "/api/games/savePostGame"):
+                saved.update(copy.deepcopy(body))
+                return None
+            if path == "/api/games/get/" + gid:
+                return dict(gameStatus=3, platform=8, gameType=1, gameTimeInMinutes=60,
+                            totalTurns=8, isPublic=False, createdOn=self.match["endedAt"],
+                            players=[dict(player={"id": p["playerId"]}, turnOrder=p["turnOrder"],
+                                          commander=p["commander"], isWinner=p["playerId"] == saved["winner"])
+                                     for p in saved["players"]])
+            raise AssertionError(path)
+
+        api.call.side_effect = call
+        data = {"confirm": "yes", "match_id": self.match["matchId"],
+                "order": ["200", "300", "400", "500"], "mapping_200": "self",
+                **{"mapping_" + str(cid): "opponent-" + str(cid) for cid in [300, 400, 500]}}
+        with patch.object(sync, "source", return_value=[self.match]), patch.object(sync, "Mythic", return_value=api), patch.object(sync, "commander", side_effect=lambda api, p: {"name": p["commanderName"]}), patch.object(sync, "open", side_effect=lambda *a: open(self.tmp.name + "/import.lock", "a"), create=True):
+            response = self.client.post("/game-sync/import", data=data, auth=("sync", "test-key"),
+                                        headers={"Origin": "http://localhost", "Accept": "application/json"})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.json["success"], gid)
+        self.assertEqual(response.json["mappings"]["300"], "opponent-300")
+        self.assertEqual(self.db.execute("SELECT phase FROM ledger").fetchone()[0], "verified")
+        self.assertFalse(saved["isPublic"])
+
 
 if __name__ == "__main__":
     unittest.main()

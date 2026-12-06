@@ -19,6 +19,11 @@ Keep CONVOKE_USER_ID set to your current account. In Game Sync Settings, add num
 
 This enables backfilling games already returned by the connected Convoke history; it does not fetch another account's private history or merge login sessions. The same duplicate checks, grace period, turn-order and identity review, and explicit import approval still apply. No game is imported merely by saving an account ID.
 
+## Import all eligible
+After Check Now, choose Import all eligible to prepare a batch from games marked Ready for review, regardless of the display filter. Expand each game to verify its player mappings and correct its turn order, then confirm the batch once. Preview failures are excluded. Awaiting-sync games, missing data, duplicate candidates, and interrupted ledger records are not included; the batch does not override the grace period.
+
+Keep the page open while the batch runs. Each game uses the same locked, revalidated import endpoint and verification ledger as an individual import. Confirmed player records created earlier in the batch are reused in later games. Any import error or lost connection stops the remaining queue without automatic retries; completed games remain imported. Check Now and inspect the ledger before starting another batch. Refreshing or closing the page does not roll back an in-flight import. History completeness is still limited to what the connected Convoke history returns.
+
 ## Grace period and late native imports
 The Game Sync settings panel stores a 24-hour default grace period in SQLite (0–168 hours). Early imports require an explicit override. Every Check Now compares the currently returned history for late duplicates, including marked imports made before this update. A native candidate must have the ConvokeDataStore tag, matching commander lineup and winning commander, duration, turns and a timestamp within 15 minutes of the source end. This is a conservative heuristic, not proof of provenance. Open both records before approving deletion. The backend rechecks the pair, ownership, import marker and native tag before calling delete on the imported record only. Interrupted or unverified deletions are blocked from retry by a persistent reconciliation ledger. No automatic deletion. No scheduled checks yet; history coverage and deletion response behavior remain unverified.
 
