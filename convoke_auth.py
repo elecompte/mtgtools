@@ -72,19 +72,42 @@ def request_token(value):
     return token,updated
 
 def fetch_history(token):
-    try:
-        r=requests.get(API,headers={"Authorization":"Bearer "+token,"Accept":"application/json","User-Agent":"MTGTools/1.0"},params={"limit":50},timeout=30,allow_redirects=False)
-    except requests.RequestException:
-        raise ValueError("Convoke history network request failed") from None
-    if r.status_code!=200:
-        return r.status_code,None
-    try:
-        rows=r.json()["data"]
-    except (ValueError,KeyError,TypeError):
-        raise ValueError("Unexpected Convoke history response") from None
-    if not isinstance(rows,list):
-        raise ValueError("Unexpected Convoke history response")
-    return 200,rows
+    records = {}
+    headers = {"Authorization":"Bearer "+token,"Accept":"application/json","User-Agent":"MTGTools/1.0"}
+    for page in range(1,201):
+        try:
+            r=requests.get(API,headers=headers,params={"page":page,"limit":50},timeout=30,allow_redirects=False)
+        except requests.RequestException:
+            raise ValueError("Convoke history network request failed on page %s"%page) from None
+        if r.status_code!=200:
+            return r.status_code,None
+        try:
+            data=r.json()
+            rows=data["data"]
+            if not isinstance(rows,list) or int(data["page"])!=page:
+                raise ValueError()
+            limit=int(data["limit"])
+            if limit<1:
+                raise ValueError()
+        except (ValueError,KeyError,TypeError):
+            raise ValueError("Unexpected Convoke history response on page %s"%page) from None
+        if not rows:
+            return 200,list(records.values())
+        before=len(records)
+        for row in rows:
+            if not isinstance(row,dict) or not (row.get("matchId") or row.get("id")):
+                raise ValueError("Missing match identity on Convoke history page %s"%page)
+            key=str(row.get("matchId") or row["id"])
+            # Prefer the most recently modified version of overlapping records.
+            old=records.get(key)
+            if old is None or (row.get("lastModifiedAt") or "")>(old.get("lastModifiedAt") or ""):
+                records[key]=row
+        if len(records)==before:
+            raise ValueError("Convoke history pagination repeated a page; completeness cannot be verified.")
+        if len(rows)<limit:
+            return 200,list(records.values())
+    raise ValueError("Convoke history exceeded the 200-page safety limit; no partial history used.")
+
 
 def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()

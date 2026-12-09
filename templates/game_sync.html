@@ -40,7 +40,7 @@
 {% for row in rows|sort(attribute='status',reverse=true) %}
 <div class="sync-panel" data-sync-status="{{ row.status }}"><div class="sync-line"><strong>{{ row.match.roomName }}</strong><span>{{ row.status }}</span></div>
 <p class="sync-muted">{{ row.match.endedAt or 'Unknown date' }} · {{ row.match.durationMinutes or '?' }} min · {{ row.match.endedOnTurn or '?' }} turns</p>
-{% for p in row.match.players %}<div>{{ p.name }}{% if p.id|string in own_ids %} (You{% if p.id|string in historical_ids %} · historical account{% endif %}){% endif %} — {{ p.commanderName or 'Unknown commander' }}{% if p.secondaryCommanderName %} + {{ p.secondaryCommanderName }}{% endif %}{% if p.id in (row.match.winnerIds or []) %} 🏆{% endif %}</div>{% endfor %}
+{% for p in row.match.players %}<div>{{ p.name }}{% if p.id|string in own_ids %} (You{% if p.id|string in historical_ids %} · historical account{% endif %}){% endif %} — {{ p.commanderName or 'Unknown commander' }}{% if p.secondaryCommanderName %} + {{ p.secondaryCommanderName }}{% endif %}{% if p.id|string in ((row.match.winnerIds or [])|map("string")|list) %} 🏆{% endif %}</div>{% endfor %}
 {% if row.status=='Review data' %}<details><summary>Check account IDs</summary><p>One of the players must match your current or historical account IDs. If this was your old account, add its ID in Settings.</p>{% for p in row.match.players %}<div>{{ p.name }} · Convoke ID: {{ p.id }}</div>{% endfor %}</details>{% endif %}
 {% if row.gid %}<p><a href="https://www.mythictrack.com/games/{{ row.gid }}" target="_blank" rel="noopener">View related Mythic Track game</a></p>{% endif %}
 {% if row.pair %}<p>A likely native duplicate arrived. Open both records before approving removal. Only the marked MTGTools copy will be deleted.</p>
@@ -57,7 +57,7 @@
 <form method="post" action="{{ url_for('game_sync.apply_import') }}">
 <input type="hidden" name="match_id" value="{{ match.matchId }}">
 {% if override %}<input type="hidden" name="override" value="yes"><label class="sync-check"><input type="checkbox" name="override_confirm" value="yes" required> Import before the grace period ends; a native duplicate may arrive later.</label>{% endif %}
-{% for p in plan %}<div class="sync-panel"><strong>{{ p.name }} → {{ p.target }}</strong>{% if p.cid|int in match.winnerIds %} 🏆{% endif %}<div>{{ p.commander.name }}</div><input type="hidden" name="mapping_{{ p.cid }}" value="{{ p.id or 'new' }}"></div>{% endfor %}
+{% for p in plan %}<div class="sync-panel"><strong>{{ p.name }} → {{ p.target }}</strong>{% if p.cid|string in ((match.winnerIds or [])|map("string")|list) %} 🏆{% endif %}<div>{{ p.commander.name }}</div><input type="hidden" name="mapping_{{ p.cid }}" value="{{ p.id or 'new' }}"></div>{% endfor %}
 {% for p in plan %}{% set i=loop.index0 %}<label>Turn {{ loop.index }} <select name="order" required>{% for q in plan %}<option value="{{ q.cid }}"{% if loop.index0==i %} selected{% endif %}>{{ q.name }}</option>{% endfor %}</select></label>{% endfor %}
 <label class="sync-check"><input type="checkbox" name="confirm" value="yes" required> I verified the turn order, player identities and missing-game status. Create missing player records and import this private game.</label>
 <button>Import this game</button></form>

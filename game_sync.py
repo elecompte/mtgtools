@@ -135,7 +135,7 @@ def signature(m,g):
         return False
     expected=collections.Counter(norm(combined_name(p)) for p in players)
     actual=collections.Counter(norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]))
-    win_expected=[norm(combined_name(p)) for p in players if p.get("id")==winners[0]]
+    win_expected=[norm(combined_name(p)) for p in players if str(p.get("id"))==str(winners[0])]
     win_actual=[norm((p.get("commander") or {}).get("name")) for p in g.get("players",[]) if p.get("isWinner")]
     return bool(players) and expected==actual and len(win_expected)==1 and win_expected==win_actual
 
@@ -176,7 +176,7 @@ def classification(m, games, db, override=False):
             return "Natively tracked", None
     players = m.get("players") or []
     winners = m.get("winnerIds") or []
-    if m.get("status")!="completed" or m.get("votingStillOpen") or m.get("endedInDraw") or len(winners)!=1 or sum(p.get("id")==winners[0] for p in players)!=1:
+    if m.get("status")!="completed" or m.get("votingStillOpen") or m.get("endedInDraw") or len(winners)!=1 or sum(str(p.get("id"))==str(winners[0]) for p in players)!=1:
         return "Ineligible", None
     identities = own_account_ids(db)
     if m.get("format")!="commander" or not 3<=len(players)<=4 or len({p.get("id") for p in players})!=len(players) or any(not p.get("id") or not p.get("commanderName") for p in players) or sum(str(p.get("id")) in identities for p in players)!=1 or not m.get("endedAt") or not m.get("startedAt") or not isinstance(m.get("durationMinutes"),int) or m["durationMinutes"]<0 or not isinstance(m.get("endedOnTurn"),int) or m["endedOnTurn"]<1:
