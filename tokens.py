@@ -11,7 +11,7 @@ tokens = Blueprint("tokens", __name__)
 TOKEN_TYPES = {
     "plant": {"name": "Plant", "plural": "Plants", "image": "/static/img/plant-tokens.png", "base": 0, "base_toughness": 1, "colors": ["G"]},
     "insect": {"name": "Insect", "plural": "Insects", "image": "/static/img/insect-tokens.png", "base": 1, "colors": ["G"]},
-    "scute_swarm": {"name": "Scute Swarm", "plural": "Scute Swarms", "image": "/static/img/scute-swarm-tokens.png", "base": 1, "colors": ["G"]},
+    "scute_swarm": {"name": "Scute", "plural": "Scutes", "image": "/static/img/scute-swarm-tokens.png", "base": 1, "colors": ["G"]},
     "knight": {"name": "Knight", "plural": "Knights", "image": "/static/img/knights.png", "base": 2, "colors": ["W"], "abilities": ["vigilance"]},
     "myr": {"name": "Myr", "plural": "Myr", "image": "/static/img/myr.png", "base": 1},
     "robot": {"name": "Robot", "plural": "Robots", "image": "/static/img/robots.png", "base": 1},
