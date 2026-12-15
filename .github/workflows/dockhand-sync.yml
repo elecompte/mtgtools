@@ -54,7 +54,34 @@ jobs:
               with urllib.request.urlopen(request, timeout=600) as response:
                   result = json.load(response)
           except urllib.error.HTTPError as error:
-              raise SystemExit(f"Dockhand webhook returned HTTP {error.code}. Check its URL, secret and enabled state.")
+              body = error.read(8192).decode("utf-8", errors="replace")
+              known_errors = {
+                  "Webhook is not enabled for this stack",
+                  "Webhook secret is not configured for this stack",
+                  "Invalid webhook signature",
+                  "Git stack not found",
+                  "Unauthorized",
+                  "Invalid stack ID",
+              }
+              try:
+                  detail = json.loads(body).get("error")
+              except (ValueError, AttributeError):
+                  detail = None
+              if detail in known_errors:
+                  reason = "Dockhand: " + detail
+              elif error.headers.get("cf-mitigated") == "challenge":
+                  reason = "Cloudflare returned an interactive challenge before the webhook could run."
+              elif "cloudflare" in body.lower() or error.headers.get("Server", "").lower() == "cloudflare":
+                  reason = "A Cloudflare-fronted response rejected the request; inspect Cloudflare Security Events."
+              else:
+                  content_type = error.headers.get_content_type()
+                  reason = "Unrecognized server/proxy rejection (" + content_type + ")."
+              message = f"HTTP {error.code}. {reason}"
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a") as report:
+                      report.write("### Dockhand webhook failure\\n\\n" + message + "\\n")
+              raise SystemExit(message)
           except (urllib.error.URLError, TimeoutError):
               raise SystemExit("Could not reach Dockhand or the request timed out. Check Dockhand before retrying.")
           except (ValueError, OSError):
