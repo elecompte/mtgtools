@@ -175,6 +175,18 @@ def state():
                 if data.get("crusade"):
                     for group in groups:
                         group["counters"] += quantity * len(kinds)
+            elif action == "scute_landfall":
+                # Resolve one landfall for every existing Scute, including sick/tapped
+                # groups. Copies enter fresh: counters and status are not copiable.
+                copies = sum(group["quantity"] for group in groups
+                             if group.get("type") == "scute_swarm")
+                if not copies:
+                    abort(409)
+                groups.append({"type": "scute_swarm", "quantity": copies,
+                               "counters": 0, "tapped": False, "sick": True})
+                if data.get("crusade"):
+                    for group in groups:
+                        group["counters"] += copies
             elif action == "new_game":
                 groups, buffs, bases = [], [], {}
             elif action in {"all_counters", "next_turn", "clear"}:

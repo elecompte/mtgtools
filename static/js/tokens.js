@@ -36,6 +36,12 @@ function renderBulkTypeChips() {
   });
 }
 function updateBulkControls() {
+  const scutes = tokenState.groups.filter(group => groupType(group) === 'scute_swarm')
+    .reduce((sum, group) => sum + group.quantity, 0);
+  const landfall = document.querySelector('#scute-landfall');
+  landfall.disabled = scutes === 0;
+  landfall.textContent = scutes ? 'LANDFALL · Add ' + scutes.toLocaleString() + ' Scute ' + (scutes === 1 ? 'Swarm' : 'Swarms')
+    : 'LANDFALL · Double Scute Swarms';
   document.querySelectorAll('[data-filter]').forEach(button => {
     const selected = button.dataset.filter === 'all'
       ? tokenStatuses.has('all') && [...document.querySelectorAll('[data-token-type]')].every(chip => tokenTypes.has(chip.dataset.tokenType))
@@ -261,6 +267,9 @@ if (tokenControl) {
   }));
   const createForm = document.querySelector('#create-tokens');
   const crusade = document.querySelector('#crusade-toggle');
+  document.querySelector('#scute-landfall').addEventListener('click', () => {
+    sendTokenAction({action:'scute_landfall', crusade:crusade.getAttribute('aria-pressed') === 'true'});
+  });
   const createTapped = document.querySelector('#create-tapped-toggle');
   createTapped.addEventListener('click', () => {
     createTapped.setAttribute('aria-pressed', String(createTapped.getAttribute('aria-pressed') !== 'true'));

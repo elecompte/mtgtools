@@ -34,6 +34,10 @@
 <button type="button" id="create-tapped-toggle" aria-pressed="false">Tapped</button>
 <button type="button" id="crusade-toggle" aria-pressed="false" title="Each new token adds a Crusade trigger, giving all tokens that many counters">Cathars’ Crusade</button>
 </form>
+<section class="token-actions" aria-label="Scute Swarm landfall">
+<button type="button" id="scute-landfall" disabled aria-describedby="scute-landfall-help">LANDFALL · Double Scute Swarms</button>
+<p id="scute-landfall-help" class="token-selection-hint">6+ lands · Creates one fresh, untapped, summoning-sick copy per tracked Scute Swarm. Uses Cathars’ Crusade above and active static buffs.</p>
+</section>
 {% for kind, definition in token_types.items() if definition.dynamic_base %}
 <form class="token-base-form" data-base-type="{{ kind }}">
 <label for="base-{{ kind }}">{{ definition.name }} base X/X</label>
@@ -88,5 +92,5 @@
 <div id="token-canvas"><div id="token-groups" aria-label="Battlefield tokens"></div></div>
 {% endif %}
 <script id="token-type-config" type="application/json">{{ token_types|tojson }}</script>
-<script src="/static/js/tokens.js?v=token-knights-26" defer></script>
+<script src="/static/js/tokens.js?v=token-scute-landfall-27" defer></script>
 {% endblock %}
