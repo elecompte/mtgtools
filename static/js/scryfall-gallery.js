@@ -32,7 +32,7 @@
       cards.length + ' of ' + total + ' cards loaded · ' + selected + ' selected';
     search.disabled = loading || searching || !selected || !navigator.onLine;
     search.textContent = searching ? 'Checking stores…' : checked ? 'Check again' : 'Search selected cards' + (selected ? ' (' + selected + ')' : '');
-    more.hidden = checked || !nextCount;
+    more.hidden = loading || checked || !nextCount;
     more.disabled = loading || searching || !navigator.onLine;
     more.textContent = 'Next ' + nextCount;
     document.querySelector('#gallery-selection').hidden = checked;
@@ -91,11 +91,15 @@
     loading = true; controls();
     status.textContent = 'Loading card images…';
     try {
-      const data = await post('/scryfall_batch', {query, cursor});
-      (data.entries || []).forEach(appendCard);
-      total = data.total_cards ?? cards.length;
-      cursor = data.next_cursor; nextCount = data.next_count || 0;
-      gallery.hidden = !cards.length;
+      do {
+        const data = await post('/scryfall_batch', {query, cursor});
+        (data.entries || []).forEach(appendCard);
+        total = data.total_cards ?? cards.length;
+        cursor = data.next_cursor; nextCount = data.next_count || 0;
+        gallery.hidden = !cards.length;
+        status.textContent = cursor && nextCount ? 'Loading cards… ' + cards.length + ' of ' + total : '';
+        controls();
+      } while (cursor && nextCount);
       status.textContent = cards.length ? '' : 'No cards matched this query.';
     } catch (error) { status.textContent = error.message; }
     finally { loading = false; controls(); }
