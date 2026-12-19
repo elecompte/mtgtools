@@ -1,18 +1,17 @@
 {% extends "base.html" %}
-{% block title %}OBS {{ 'controls' if control else 'display' }}{% endblock %}
+{% block title %}Calculator {{ 'controls' if control else 'display' }}{% endblock %}
 {% block page %}{{ 'obs-control' if control else 'obs-display' }}{% endblock %}
 {% block content %}
 {% if control %}
-<main class="library">
-  <h1>OBS controls</h1>
-  <p>Paste the display URL into a 600 × 400 px OBS Browser Source. Choose a card below to put it on screen.</p>
-  <label for="display-url">Display URL</label>
-  <div class="obs-url"><input id="display-url" readonly><button id="copy-url">Copy URL</button></div>
-  <label for="card">On screen</label>
-  <select id="card">{% for slug, name in cards.items() %}<option value="{{ slug }}">{{ name }}</option>{% endfor %}</select>
-  <small id="sync" role="status"></small>
+<main class="library calculator-controls">
+  <a class="gallery-back" href="/calculators">‹ Calculators</a>
+  <div class="calculator-picker"><label for="card">Calculator</label>
+  <select id="card">{% for slug, name in cards.items() %}<option value="{{ slug }}">{{ name }}</option>{% endfor %}</select></div>
+  <small id="sync" role="status" aria-live="polite"></small>
+  <details class="calculator-broadcast"><summary>Use in OBS</summary><p>Add this URL as a 600 × 400 browser source. Values update as you play.</p><label for="display-url">Display URL</label><div class="obs-url"><input id="display-url" readonly><button id="copy-url">Copy URL</button></div></details>
 {% endif %}
 <iframe id="card-frame" title="Active tabletop card"></iframe>
 {% if control %}</main>{% endif %}
-<script src="/static/js/obs.js" defer></script>
+<script src="/static/js/obs.js?v=table-controls-2" defer></script>
 {% endblock %}
+

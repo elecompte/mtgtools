@@ -453,6 +453,10 @@ def service_worker():
 def index():
     return render_template('index.html')
 
+@app.get('/calculators')
+def calculators():
+    return render_template('calculators.html')
+
 @app.route('/mana')
 def mana():
     return render_template('mana.html')
@@ -495,3 +499,4 @@ def scuteswarm():
 if __name__ == "__main__":
     app.run(debug=True)
     app.run(host='0.0.0.0')
+

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Calculators · MTGTools{% endblock %}
+{% block page %}calculators-page{% endblock %}
+{% block content %}
+<main class="library calculators-hub">
+<header class="calculators-heading"><p class="eyebrow">Less math. More Magic.</p><h1>Calculators</h1><p>Choose a calculator for your table or your stream.</p></header>
+<div class="calculator-grid">
+{% for slug, name, description, image in [('valet','Devilish Valet','Track creature entries and explosive power.','valetbutton.png'),('krenko','Krenko','Calculate your growing Goblin army.','krenko.jpg'),('animpakal','Anim Pakal','Keep up with Gnomes and counters.','lands.jpg'),('scuteswarm','Scute Swarm','Work out landfall and token copies.','scuteswarm.png')] %}
+<a class="calculator-link" href="/obs/control?card={{ slug }}"><img src="/static/img/{{ image }}" alt=""><div><strong>{{ name }}</strong><small>{{ description }}</small></div><span aria-hidden="true">→</span></a>
+{% endfor %}
+</div>
+<div class="calculator-note"><h2>One set of controls. Table or stream.</h2><p>Use the touch controls during in-person play, or keep OBS pointed at <a href="/obs">your display</a> to show the same values live.</p><a href="/obs/control?card=mana">Open mana tracker →</a></div>
+</main>
+{% endblock %}

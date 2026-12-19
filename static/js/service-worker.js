@@ -1,4 +1,4 @@
-const cacheName = 'mtgtools-studio-v7';
+const cacheName = 'mtgtools-studio-v8';
 const assets = [
   "/static/css/design-system.css",
   "/static/css/fonts.css",
@@ -6,6 +6,9 @@ const assets = [
   "/static/img/gnomes.png",
   "/static/img/thopters.png",
   "/",
+  "/calculators",
+  "/obs/control",
+  "/static/js/obs.js",
   "/mana",
   "/krenko",
   "/animpakal",
@@ -68,4 +71,5 @@ self.addEventListener('fetch', event => {
     }
   }));
 });
+
 

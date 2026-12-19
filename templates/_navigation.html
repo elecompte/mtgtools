@@ -1,6 +1,7 @@
 {% macro icon(name) -%}
-<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if name == 'home' %}<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>{% elif name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>{% elif name == 'bookmark' %}<path d="M6 3h12v19l-6-4-6 4Z"/>{% elif name == 'layers' %}<path d="m12 3 10 6-10 6L2 9Zm-10 10 10 6 10-6M2 17l10 6 10-6"/>{% else %}<path d="M4 6h16M4 12h16M4 18h16"/>{% endif %}</svg>
+<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if name == 'home' %}<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>{% elif name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>{% elif name == 'bookmark' %}<path d="M6 3h12v19l-6-4-6 4Z"/>{% elif name == 'layers' %}<path d="m12 3 10 6-10 6L2 9Zm-10 10 10 6 10-6M2 17l10 6 10-6"/>{% elif name == 'calculator' %}<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1"/>{% else %}<path d="M4 6h16M4 12h16M4 18h16"/>{% endif %}</svg>
 {%- endmacro %}
 {% macro navlink(href, label, symbol) -%}
-{% set active = request.path == href or (href == '/import' and (request.path.startswith('/import') or request.path == '/scryfall_search')) %}<a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
+{% set active = request.path == href or (href == '/calculators' and request.path in ['/valet','/krenko','/animpakal','/scuteswarm','/obs/control']) or (href == '/import' and (request.path.startswith('/import') or request.path == '/scryfall_search')) %}<a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
 {%- endmacro %}
+

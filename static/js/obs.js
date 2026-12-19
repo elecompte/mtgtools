@@ -14,7 +14,8 @@
   const endpoint = '/obs/state';
   const cards = ['valet','krenko','animpakal','scuteswarm','mana'];
   let current, ready = false, pending, sending = false, lastSent;
-  const saved = control ? JSON.parse(localStorage.getItem('obs-cards-shared') || '{}') : {};
+  let saved = {};
+  try { if (control) saved = JSON.parse(localStorage.getItem('obs-cards-shared') || '{}') || {}; } catch {}
 
   function capture(doc) {
     const values = {};
@@ -93,15 +94,24 @@
 
   if (control) {
     select.value = localStorage.getItem('obs-active-card-shared') || 'valet';
-    const previous = await fetch(endpoint, {cache:'no-store'});
-    if (!previous.ok) throw Error('Could not load the display');
-    const live = await previous.json();
-    if (live && cards.includes(live.card)) {
-      select.value = live.card;
-      saved[live.card] = live.values;
-    }
+    try {
+      const previous = await fetch(endpoint, {cache:'no-store'});
+      if (previous.ok) {
+        const live = await previous.json();
+        if (live && cards.includes(live.card)) {
+          select.value = live.card;
+          saved[live.card] = live.values;
+        }
+      }
+    } catch { status.textContent = 'Playing locally · display will sync when connected'; }
+    const requested = new URLSearchParams(location.search).get('card');
+    if (cards.includes(requested)) select.value = requested;
+    if (!cards.includes(select.value)) select.value = 'valet';
     const choose = () => {
       localStorage.setItem('obs-active-card-shared',select.value);
+      const url = new URL(location.href);
+      url.searchParams.set('card', select.value);
+      history.replaceState(null, '', url);
       show(select.value, saved[select.value]);
     };
     select.onchange = () => { snapshot(); choose(); };
@@ -112,3 +122,4 @@
   const status = document.querySelector('#sync');
   if (status) status.textContent = 'Could not connect. Reload OBS controls to reconnect.';
 });
+

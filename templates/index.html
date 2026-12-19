@@ -11,9 +11,10 @@
 {% set tools = [('Card lookup','Find cards across your stores','/import','portals','/static/img/portals.jpg'),('Watchlist','Keep an eye on your next card','/watchlist','gnome',''),('Token tracker','Your battlefield, at a glance','/tokens','statue',''),('Mana tracker','Every color. Every resource.','/mana','mana','/static/img/wubrg.png')] %}
 {% for name, description, href, kind, image in tools %}<a class="hub-card" href="{{ href }}"><div class="hub-art hub-art-{{ kind }}">{% if image %}<img src="{{ image }}" alt="">{% else %}<span class="token-sprite sprite-{{ kind }}" aria-hidden="true"></span>{% endif %}</div><div class="hub-copy"><strong>{{ name }}</strong><small>{{ description }}</small></div><span class="hub-arrow" aria-hidden="true">↗</span></a>{% endfor %}
 </div></section>
-<section class="hub-section" id="calculators"><div class="section-heading"><h2>Commander calculators</h2><span>Less math. More Magic.</span></div><div class="calculator-grid">
-{% for name, desc, href, image in [('Devilish Valet','Creature ETBs & power','/valet','valetbutton.png'),('Krenko','Goblin token multiplication','/krenko','krenko.jpg'),('Anim Pakal','Gnomes & counters','/animpakal','lands.jpg'),('Scute Swarm','Landfall & copies','/scuteswarm','scuteswarm.png')] %}<a class="calculator-link" href="{{ href }}"><img src="/static/img/{{ image }}" alt=""><div><strong>{{ name }}</strong><small>{{ desc }}</small></div><span aria-hidden="true">→</span></a>{% endfor %}
+<section class="hub-section" id="calculators"><div class="section-heading"><h2>Commander calculators</h2><a href="/calculators">View all →</a></div><div class="calculator-grid">
+{% for name, desc, href, image in [('Devilish Valet','Creature ETBs & power','/valet','valetbutton.png'),('Krenko','Goblin token multiplication','/krenko','krenko.jpg'),('Anim Pakal','Gnomes & counters','/animpakal','lands.jpg'),('Scute Swarm','Landfall & copies','/scuteswarm','scuteswarm.png')] %}<a class="calculator-link" href="/obs/control?card={{ href[1:] }}"><img src="/static/img/{{ image }}" alt=""><div><strong>{{ name }}</strong><small>{{ desc }}</small></div><span aria-hidden="true">→</span></a>{% endfor %}
 </div></section>
 <div class="hub-extras"><a href="/obs/control">OBS controls ↗</a><a href="/obs/tokens" target="_blank" rel="noopener">Token overlay ↗</a><a href="/game-sync">Game Sync →</a></div>
 </main>
 {% endblock %}
+

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/img/mtg.png">
   {% block styles %}{% endblock %}
   <link rel="stylesheet" href="/static/css/studio.css">
-  <link rel="stylesheet" href="/static/css/design-system.css?v=1">
+  <link rel="stylesheet" href="/static/css/design-system.css?v=2">
   <script src="/static/js/studio.js" defer></script>
 </head>
 <body class="{% block page %}{% endblock %}">
@@ -19,16 +19,17 @@
   <header class="app-header">
     <a class="app-brand" href="/"><img src="/static/img/mtg.png" alt="">MTGTools</a>
     <nav class="desktop-nav" aria-label="Main navigation">
-      {{ navlink('/', 'Home', 'home') }}{{ navlink('/import', 'Card lookup', 'search') }}{{ navlink('/watchlist', 'Watchlist', 'bookmark') }}{{ navlink('/tokens', 'Tokens', 'layers') }}
+      {{ navlink('/', 'Home', 'home') }}{{ navlink('/import', 'Card lookup', 'search') }}{{ navlink('/watchlist', 'Watchlist', 'bookmark') }}{{ navlink('/tokens', 'Tokens', 'layers') }}{{ navlink('/calculators', 'Calculators', 'calculator') }}
     </nav>
     <details class="app-menu"><summary aria-label="More tools">{{ icon('menu') }}<span>More</span></summary><div class="menu-panel">
-      <a href="/mana">Mana tracker</a><a href="/valet">Devilish Valet</a><a href="/krenko">Krenko</a><a href="/animpakal">Anim Pakal</a><a href="/scuteswarm">Scute Swarm</a><a href="/obs/control">OBS controls</a><a href="/game-sync">Game Sync</a>
+      <a href="/mana">Mana tracker</a><a href="/calculators">Calculators</a><a href="/obs/control">OBS controls</a><a href="/game-sync">Game Sync</a>
       <div class="page-links">{% block nav %}{% endblock %}</div>
     </div></details>
   </header>
   <div id="app-content" tabindex="-1"></div>
   {% block content %}{% endblock %}
-  <nav class="mobile-nav" aria-label="Mobile navigation">{{ navlink('/', 'Home', 'home') }}{{ navlink('/import', 'Cards', 'search') }}{{ navlink('/watchlist', 'Watchlist', 'bookmark') }}{{ navlink('/tokens', 'Tokens', 'layers') }}<button type="button" class="more-tools" aria-label="Open more tools">{{ icon('menu') }}<span>More</span></button></nav>
+  <nav class="mobile-nav" aria-label="Mobile navigation">{{ navlink('/', 'Home', 'home') }}{{ navlink('/import', 'Cards', 'search') }}{{ navlink('/watchlist', 'Watchlist', 'bookmark') }}{{ navlink('/tokens', 'Tokens', 'layers') }}{{ navlink('/calculators', 'Calculators', 'calculator') }}</nav>
 </body>
 </html>
+
 
