@@ -2,7 +2,7 @@
 {% block title %}Portals card lookup{% endblock %}
 {% block page %}portal-page portals-theme{% endblock %}
 {% block nav %}<a href="/watchlist">Watchlist</a>{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/css/portals-theme.css">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/css/watchlist.css"><link rel="stylesheet" href="/static/css/portals-theme.css"><link rel="stylesheet" href="/static/css/scryfall-gallery.css?v=1">{% endblock %}
 {% block content %}
 <main class="portal"><header><img src="/static/img/portalsbanner.png" alt="Portals Card Lookup"></header><div class="search-columns">
         <div class="section tan">
@@ -28,7 +28,21 @@
             </form>
         </div>
     </div>
+    <section id="scryfall-gallery" hidden aria-labelledby="gallery-heading">
+      <header class="gallery-heading"><div><h2 id="gallery-heading">Choose cards to find in stores</h2><p id="gallery-count" role="status"></p></div></header>
+      <div class="gallery-toolbar">
+        <div id="gallery-selection"><button type="button" id="gallery-all">Select all</button><button type="button" id="gallery-none">Clear selection</button></div>
+        <button type="button" id="gallery-search" disabled>Search selected cards</button>
+      </div>
+      <p id="gallery-progress" role="status" aria-live="polite"></p>
+      <button type="button" id="gallery-watch" hidden>Add unavailable to watchlist</button><p id="gallery-watch-status" role="status"></p>
+      <div id="scryfall-cards" class="scryfall-grid"></div>
+      <button type="button" id="gallery-more" hidden>Next 50</button>
+    </section>
     </main>
+    {% include "card_dialog.html" %}
+    <script src="/static/js/watchlist.js?v=live-delegation-6" defer></script>
+    <script src="/static/js/scryfall-gallery.js?v=1" defer></script>
     <script>
 
     document.getElementById('importForm').addEventListener('submit', async function(e) {
@@ -57,50 +71,6 @@
             return;
         }
         startImport(names, status);
-    });
-
-    document.getElementById('scryfallForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        var status = document.getElementById('scryfallStatus');
-        var query = document.getElementById('scryfallQuery').value.trim();
-        status.textContent = '';
-
-        if (!query) {
-            status.textContent = 'Enter a Scryfall search query.';
-            return;
-        }
-
-        status.textContent = 'Searching Scryfall...';
-        try {
-            var resp = await fetch('/scryfall_batch', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({query: query})
-            });
-            var data = await resp.json();
-            if (!resp.ok) {
-                status.textContent = data.error || 'Scryfall search failed.';
-                return;
-            }
-            var entries = (data.entries || []).map(function(card) {
-                return {name: card.name, set: card.set, exact: true};
-            }).filter(function(card) { return card.name; });
-            if (!entries.length) {
-                status.textContent = 'No results found.';
-                return;
-            }
-            status.textContent = data.next_count ? 'Showing the first 50 cards from Scryfall.' : '';
-            document.getElementById('cardNames').value = entries.map(function(card) {
-                return card.name;
-            }).join('\n');
-            startImport(entries, status, {
-                query: query,
-                cursor: data.next_cursor,
-                next_count: data.next_count
-            });
-        } catch (err) {
-            status.textContent = 'Scryfall search failed.';
-        }
     });
 
     function readFile(file) {

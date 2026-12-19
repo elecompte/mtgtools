@@ -12,7 +12,7 @@ import requests
 app = Flask(__name__)
 from tokens import tokens
 app.register_blueprint(tokens)
-from watchlist import watchlist
+from watchlist import watchlist, media_url
 app.register_blueprint(watchlist)
 from obs import obs
 app.register_blueprint(obs)
@@ -317,9 +317,12 @@ def scryfall_batch():
 
         while index < len(cards) and len(entries) < 50:
             card = cards[index]
+            faces = card.get("card_faces") or []
+            images = card.get("image_uris") or (faces[0].get("image_uris") if faces else {}) or {}
             entries.append({
                 "name": card.get("name"),
                 "set": card.get("set_name"),
+                "image": media_url(images.get("normal") or images.get("small")),
             })
             index += 1
 
@@ -394,7 +397,7 @@ def import_job_progress(job_id):
             return jsonify(error="Search expired. Please search again."), 404
         cards = list(job["searched_cards"])
         status, current, total = job["status"], job["current"], job["total"]
-    response = jsonify(status=status, current=current, total=total,
+    response = jsonify(status=status, current=current, total=total, cards=cards,
                        html=render_template("lookup_cards.html", searched_cards=cards))
     response.cache_control.no_store = True
     return response

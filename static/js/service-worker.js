@@ -1,4 +1,4 @@
-const cacheName = 'mtgtools-studio-v5';
+const cacheName = 'mtgtools-studio-v6';
 const assets = [
   "/",
   "/mana",
@@ -9,6 +9,8 @@ const assets = [
   "/import",
   "/static/manifest.json",
   "/static/js/studio.js",
+  "/static/js/scryfall-gallery.js",
+  "/static/css/scryfall-gallery.css",
   "/static/img/colorless.png",
   "/static/img/forest.png",
   "/static/img/icon-192.png",
