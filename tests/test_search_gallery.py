@@ -64,8 +64,16 @@ class SearchGalleryTests(unittest.TestCase):
         tail=self.client.get('/import_job/'+next_job['job_id']+'/progress').get_json()
         self.assertEqual([c['name'] for c in tail['cards']],[c['name'] for c in selected[50:]])
 
-    def test_query_form_renders_gallery_without_removing_name_search(self):
+    def test_query_form_opens_dedicated_gallery_without_removing_name_search(self):
         response=self.client.get('/import')
         self.assertEqual(response.status_code,200)
-        for marker in [b'id="importForm"',b'id="scryfallForm"',b'id="scryfall-cards"',b'id="gallery-search"',b'id="match-dialog"']:
+        for marker in [b'id="importForm"',b'id="scryfallForm"',b'action="/import/scryfall" method="get"']:
             self.assertIn(marker,response.data)
+        self.assertNotIn(b'id="scryfall-cards"',response.data)
+        gallery=self.client.get('/import/scryfall',query_string={'q':'t:dragon o:"draw"'})
+        self.assertEqual(gallery.status_code,200)
+        for marker in [b'Back to card lookup',b'id="scryfallQuery"',b'Update results',b'id="scryfall-cards"',b'id="gallery-search"',b'id="match-dialog"']:
+            self.assertIn(marker,gallery.data)
+        self.assertIn(b'value="t:dragon o:&#34;draw&#34;"',gallery.data)
+        self.assertLess(gallery.data.index(b'id="scryfallQuery"'),gallery.data.index(b'id="scryfall-cards"'))
+        self.assertGreater(gallery.data.index(b'id="gallery-search"'),gallery.data.index(b'id="scryfall-cards"'))

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Scryfall results · Portals{% endblock %}
+{% block page %}portal-page portals-theme{% endblock %}
+{% block nav %}<a href="/import">Card lookup</a><a href="/watchlist">Watchlist</a>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/css/watchlist.css"><link rel="stylesheet" href="/static/css/portals-theme.css"><link rel="stylesheet" href="/static/css/scryfall-gallery.css?v=2">{% endblock %}
+{% block content %}
+<main class="portal gallery-page">
+  <a class="gallery-back" href="/import">‹ Back to card lookup</a>
+  <h1>Scryfall results</h1>
+  <form id="scryfallForm" action="/import/scryfall" method="get" class="gallery-query-form">
+    <label for="scryfallQuery">Scryfall query</label>
+    <div class="gallery-query-row">
+      <input type="text" id="scryfallQuery" name="q" value="{{ query }}" placeholder="e.g. t:dragon cmc&lt;=3 o:haste" autocomplete="off" required>
+      <button type="submit">Update results</button>
+    </div>
+    <p id="scryfallStatus" class="status-text" role="status"></p>
+  </form>
+    <section id="scryfall-gallery" hidden aria-labelledby="gallery-heading">
+      <header class="gallery-heading"><div><h2 id="gallery-heading">Choose cards to find in stores</h2><p id="gallery-count" role="status"></p></div></header>
+      <div class="gallery-toolbar">
+        <div id="gallery-selection"><button type="button" id="gallery-all">Select all</button><button type="button" id="gallery-none">Clear selection</button></div>
+      </div>
+      <p id="gallery-progress" role="status" aria-live="polite"></p>
+      <div id="scryfall-cards" class="scryfall-grid"></div>
+      <button type="button" id="gallery-more" hidden>Next 50</button>
+      <div class="gallery-bottom-actions">
+        <button type="button" id="gallery-search" disabled>Search selected cards</button>
+        <button type="button" id="gallery-watch" hidden>Add unavailable to watchlist</button>
+      </div>
+      <p id="gallery-watch-status" role="status"></p>
+    </section>
+
+</main>
+{% include "card_dialog.html" %}
+<script src="/static/js/watchlist.js?v=live-delegation-6" defer></script>
+<script src="/static/js/scryfall-gallery.js?v=2" defer></script>
+{% endblock %}

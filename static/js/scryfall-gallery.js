@@ -83,6 +83,9 @@
     if (reset) {
       query = document.querySelector('#scryfallQuery').value.trim();
       if (!query) { status.textContent = 'Enter a Scryfall search query.'; return; }
+      const url = new URL(location.href);
+      url.searchParams.set('q', query);
+      history.replaceState(null, '', url);
       cursor = null; nextCount = 0; checked = false; total = 0;
       cards = []; grid.replaceChildren(); progress.textContent = '';
       watchStatus.textContent = '';
@@ -182,4 +185,5 @@
   document.querySelector('#gallery-none').addEventListener('click', () => { cards.forEach(card => { card.input.checked = false; }); controls(); });
   addEventListener('online', controls);
   addEventListener('offline', controls);
+  if (document.querySelector('#scryfallQuery').value.trim()) loadBatch(true);
 })();

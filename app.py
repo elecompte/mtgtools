@@ -275,6 +275,11 @@ def scryfall_search():
         })
     return jsonify({"results": results, "has_more": payload.get("has_more", False)})
 
+@app.get('/import/scryfall')
+def scryfall_gallery():
+    return render_template('scryfall_gallery.html', query=request.args.get('q', '').strip())
+
+
 @app.route('/scryfall_batch', methods=['POST'])
 def scryfall_batch():
     data = request.get_json(silent=True) or {}

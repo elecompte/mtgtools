@@ -2,7 +2,7 @@
 {% block title %}Portals card lookup{% endblock %}
 {% block page %}portal-page portals-theme{% endblock %}
 {% block nav %}<a href="/watchlist">Watchlist</a>{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/css/watchlist.css"><link rel="stylesheet" href="/static/css/portals-theme.css"><link rel="stylesheet" href="/static/css/scryfall-gallery.css?v=1">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/css/portals-theme.css">{% endblock %}
 {% block content %}
 <main class="portal"><header><img src="/static/img/portalsbanner.png" alt="Portals Card Lookup"></header><div class="search-columns">
         <div class="section tan">
@@ -18,31 +18,17 @@
             <div role="status" id="importStatus"></div>
         </div>
         <div class="section tan">
-            <form id="scryfallForm">
+            <form id="scryfallForm" action="/import/scryfall" method="get">
                 <div class="input-group">
                     <h2>Scryfall search</h2><label for="scryfallQuery">Search by card properties</label>
-                    <input type="text" id="scryfallQuery" name="scryfallQuery" placeholder="e.g. t:dragon cmc<=3 o:haste" autocomplete="off">
+                    <input type="text" id="scryfallQuery" name="q" required placeholder="e.g. t:dragon cmc<=3 o:haste" autocomplete="off">
                     <button type="submit" class="scryfall-button">Search Scryfall</button>
                     <div role="status" id="scryfallStatus" class="status-text"></div>
                 </div>
             </form>
         </div>
     </div>
-    <section id="scryfall-gallery" hidden aria-labelledby="gallery-heading">
-      <header class="gallery-heading"><div><h2 id="gallery-heading">Choose cards to find in stores</h2><p id="gallery-count" role="status"></p></div></header>
-      <div class="gallery-toolbar">
-        <div id="gallery-selection"><button type="button" id="gallery-all">Select all</button><button type="button" id="gallery-none">Clear selection</button></div>
-        <button type="button" id="gallery-search" disabled>Search selected cards</button>
-      </div>
-      <p id="gallery-progress" role="status" aria-live="polite"></p>
-      <button type="button" id="gallery-watch" hidden>Add unavailable to watchlist</button><p id="gallery-watch-status" role="status"></p>
-      <div id="scryfall-cards" class="scryfall-grid"></div>
-      <button type="button" id="gallery-more" hidden>Next 50</button>
-    </section>
     </main>
-    {% include "card_dialog.html" %}
-    <script src="/static/js/watchlist.js?v=live-delegation-6" defer></script>
-    <script src="/static/js/scryfall-gallery.js?v=1" defer></script>
     <script>
 
     document.getElementById('importForm').addEventListener('submit', async function(e) {
