@@ -64,10 +64,8 @@
     badge.hidden = true;
     badge.setAttribute('role', 'img');
     frame.append(image, fallback, toggle, badge);
-    const heading = element('h3', entry.name);
-    const caption = element('p', entry.set || '', 'gallery-caption');
     const result = element('p', '', 'gallery-availability');
-    node.append(frame, heading, caption, result);
+    node.append(frame, result);
     const card = {entry, node, input, toggle, badge, result, state:'preview'};
     input.addEventListener('change', controls);
     node.addEventListener('click', event => {

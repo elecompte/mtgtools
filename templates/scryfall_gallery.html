@@ -2,21 +2,19 @@
 {% block title %}Scryfall results · Portals{% endblock %}
 {% block page %}portal-page portals-theme{% endblock %}
 {% block nav %}<a href="/import">Card lookup</a><a href="/watchlist">Watchlist</a>{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/css/watchlist.css"><link rel="stylesheet" href="/static/css/portals-theme.css"><link rel="stylesheet" href="/static/css/scryfall-gallery.css?v=2">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/css/watchlist.css"><link rel="stylesheet" href="/static/css/portals-theme.css"><link rel="stylesheet" href="/static/css/scryfall-gallery.css?v=3">{% endblock %}
 {% block content %}
 <main class="portal gallery-page">
   <a class="gallery-back" href="/import">‹ Back to card lookup</a>
-  <h1>Scryfall results</h1>
   <form id="scryfallForm" action="/import/scryfall" method="get" class="gallery-query-form">
-    <label for="scryfallQuery">Scryfall query</label>
     <div class="gallery-query-row">
-      <input type="text" id="scryfallQuery" name="q" value="{{ query }}" placeholder="e.g. t:dragon cmc&lt;=3 o:haste" autocomplete="off" required>
-      <button type="submit">Update results</button>
+      <input type="text" id="scryfallQuery" name="q" aria-label="Scryfall query" value="{{ query }}" placeholder="e.g. t:dragon cmc&lt;=3 o:haste" autocomplete="off" required>
+      <button type="submit" aria-label="Update results" title="Update results"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg></button>
     </div>
     <p id="scryfallStatus" class="status-text" role="status"></p>
   </form>
-    <section id="scryfall-gallery" hidden aria-labelledby="gallery-heading">
-      <header class="gallery-heading"><div><h2 id="gallery-heading">Choose cards to find in stores</h2><p id="gallery-count" role="status"></p></div></header>
+    <section id="scryfall-gallery" hidden aria-label="Card results">
+      <p id="gallery-count" role="status"></p>
       <div class="gallery-toolbar">
         <div id="gallery-selection"><button type="button" id="gallery-all">Select all</button><button type="button" id="gallery-none">Clear selection</button></div>
       </div>
@@ -33,5 +31,5 @@
 </main>
 {% include "card_dialog.html" %}
 <script src="/static/js/watchlist.js?v=live-delegation-6" defer></script>
-<script src="/static/js/scryfall-gallery.js?v=2" defer></script>
+<script src="/static/js/scryfall-gallery.js?v=3" defer></script>
 {% endblock %}
