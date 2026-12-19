@@ -17,12 +17,11 @@
 <div class="combat-total"><strong id="summary-ground-toughness">0 / 0</strong><span>Ground toughness</span></div>
 </div>
 <p class="token-totals-key">Power &amp; toughness: available to attack / all tokens</p>
-<label for="token-url">OBS Browser Source · 1200 × 900 · 4:3</label>
-<input id="token-url" readonly onclick="this.select()">
-<form id="create-tokens" class="token-create">
+<details class="overlay-settings"><summary>OBS display · 1200 × 900 <span aria-hidden="true">↗</span></summary><label for="token-url">Browser source URL</label><input id="token-url" readonly onclick="this.select()"><a href="/obs/tokens" target="_blank" rel="noopener">Open token overlay ↗</a></details>
+<form id="create-tokens" class="token-create"><h2 class="create-heading">Create tokens</h2>
 <div class="token-create-types token-filter-chips" role="group" aria-label="Token types to create">
 {% for kind, definition in token_types.items() %}
-<button type="button" data-create-type="{{ kind }}" aria-pressed="{{ 'true' if kind == 'statue' else 'false' }}">{{ definition.name }}</button>
+<button type="button" data-create-type="{{ kind }}" aria-pressed="{{ 'true' if kind == 'statue' else 'false' }}"><span class="token-type-art" style="background-image:url('{{ definition.image }}');background-size:{{ (definition.columns|default(4)) * 100 }}% {{ (definition.rows|default(2)) * 100 }}%" aria-hidden="true"></span>{{ definition.name }}</button>
 {% endfor %}
 </div>
 <button type="submit" id="create-token-button">CREATE</button>
@@ -94,3 +93,4 @@
 <script id="token-type-config" type="application/json">{{ token_types|tojson }}</script>
 <script src="/static/js/tokens.js?v=token-scute-landfall-27" defer></script>
 {% endblock %}
+

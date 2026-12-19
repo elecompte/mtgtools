@@ -3,8 +3,8 @@
   "short_name": "MTGTools",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#111919",
-  "theme_color": "#111919",
+  "background_color": "#17111e",
+  "theme_color": "#17111e",
   "icons": [
     {
       "src": "/static/img/icon-192.png",
@@ -19,3 +19,4 @@
   ],
   "scope": "/"
 }
+

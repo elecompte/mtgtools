@@ -38,3 +38,30 @@ if (document.body.classList.contains('portal-page')) {
   window.addEventListener('offline', updateConnection);
   updateConnection();
 }
+
+
+// A single accessible More menu serves desktop and mobile navigation.
+const toolsMenu = document.querySelector('.app-menu');
+document.querySelector('.more-tools')?.addEventListener('click', () => {
+  toolsMenu.open = !toolsMenu.open;
+  if (toolsMenu.open) toolsMenu.querySelector('a')?.focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && toolsMenu?.open) {
+    toolsMenu.open = false;
+    document.querySelector('.app-menu summary')?.focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (toolsMenu?.open && !event.target.closest('.app-menu, .more-tools')) toolsMenu.open = false;
+});
+
+const watchFilter = document.querySelector('#watch-filter');
+const watchChips = document.querySelectorAll('[data-watch-filter]');
+watchChips.forEach(button => button.addEventListener('click', () => {
+  watchFilter.value = button.dataset.watchFilter;
+  watchFilter.dispatchEvent(new Event('change', {bubbles:true}));
+}));
+watchFilter?.addEventListener('change', () => watchChips.forEach(button => {
+  button.setAttribute('aria-pressed', String(button.dataset.watchFilter === watchFilter.value));
+}));

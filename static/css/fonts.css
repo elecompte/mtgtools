@@ -1,0 +1,4 @@
+/* Beleren is a custom Wizards typeface. Supply a licensed webfont at this
+   same-origin path, or install it locally. See static/fonts/README.md. */
+@font-face{font-family:Beleren;src:local("Beleren"),local("Beleren Bold");font-style:normal;font-weight:100 900;font-display:swap}
+:root{--app-font:Beleren,Georgia,"Times New Roman",serif}

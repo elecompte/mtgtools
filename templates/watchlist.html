@@ -20,9 +20,11 @@
 <span id="check-progress" role="status" data-pending="{{ pending or 0 }}">{% if pending %}{{ pending }} card(s) remaining · results will refresh automatically{% else %}Check all watched cards across every store{% endif %}</span>
 </form>
 <div class="watch-toolbar">
-<label for="watch-filter">Show</label>
-<select id="watch-filter"><option value="all">All cards ({{ watches|length }})</option><option value="available">Available</option><option value="unavailable">Unavailable</option><option value="pending">Waiting for check</option><option value="error">Check failed</option></select>
-<span id="watch-count" role="status"></span>
+<label class="sr-only" for="watch-filter">Show cards</label>
+<select class="sr-only" id="watch-filter"><option value="all">All cards ({{ watches|length }})</option><option value="available">Available</option><option value="unavailable">Unavailable</option><option value="pending">Waiting for check</option><option value="error">Check failed</option></select>
+<div class="watch-filter-chips" role="group" aria-label="Filter watchlist">
+{% for state, label in [('all','All'),('available','Available'),('unavailable','Unavailable'),('pending','Waiting'),('error','Failed')] %}<button type="button" data-watch-filter="{{ state }}" aria-pressed="{{ 'true' if state == 'all' else 'false' }}">{{ label }}</button>{% endfor %}
+</div><span id="watch-count" role="status"></span>
 </div>
 <div class="watch-items">
 {% for watch in watches %}
@@ -49,3 +51,4 @@
 {% include "card_dialog.html" %}
 <script src="/static/js/watchlist.js?v=swipe-dismiss-5" defer></script>
 {% endblock %}
+
